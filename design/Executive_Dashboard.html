@@ -1,0 +1,600 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Executive Dashboard — Datastraw Ops</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" data-stitch-original-src="e586ff6f420a8c41===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#004AC6',
+        'on-primary': '#FFFFFF',
+        'primary-container': '#2563EB',
+        'on-primary-container': '#FFFFFF',
+        'primary-tint': '#EFF6FF',
+        'on-primary-tint': '#1E40AF',
+        'secondary': '#495C95',
+        'on-secondary': '#FFFFFF',
+        'secondary-container': '#E2E8F0',
+        'on-secondary-container': '#1E293B',
+        'sidebar': '#0F172A',
+        'on-sidebar': '#F8FAFC',
+        'sidebar-muted': '#94A3B8',
+        'sidebar-active': '#1E293B',
+        'sidebar-border': '#1E293B',
+        'background': '#FFFFFF',
+        'on-background': '#0F172A',
+        'surface': '#FFFFFF',
+        'surface-container-low': '#F8FAFC',
+        'surface-container': '#F1F5F9',
+        'surface-container-high': '#E2E8F0',
+        'on-surface': '#0F172A',
+        'on-surface-variant': '#475569',
+        'outline': '#64748B',
+        'outline-variant': '#E2E8F0',
+        'success': '#15803D',
+        'on-success': '#FFFFFF',
+        'success-container': '#DCFCE7',
+        'on-success-container': '#14532D',
+        'warning': '#B45309',
+        'on-warning': '#FFFFFF',
+        'warning-container': '#FEF3C7',
+        'on-warning-container': '#78350F',
+        'error': '#BA1A1A',
+        'on-error': '#FFFFFF',
+        'error-container': '#FEE2E2',
+        'on-error-container': '#991B1B',
+        'info': '#0369A1',
+        'on-info': '#FFFFFF',
+        'info-container': '#E0F2FE',
+        'on-info-container': '#0C4A6E',
+        'purple': '#7E22CE',
+        'on-purple': '#FFFFFF',
+        'purple-container': '#F3E8FF',
+        'on-purple-container': '#581C87',
+      },
+      borderRadius: {
+        'sm': '6px',
+        'DEFAULT': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '24px',
+        'section': '32px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Alata"', 'sans-serif'],
+        'headline': ['"Alata"', 'sans-serif'],
+        'title': ['"Instrument Sans"', 'sans-serif'],
+        'body': ['"Instrument Sans"', 'sans-serif'],
+        'label': ['"Instrument Sans"', 'sans-serif'],
+        'mono': ['"Source Code Pro"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['32px', { lineHeight: '40px', letterSpacing: '-0.5px', fontWeight: '400' }],
+        'display-lg-mobile': ['28px', { lineHeight: '36px', letterSpacing: '-0.25px', fontWeight: '400' }],
+        'headline-lg': ['24px', { lineHeight: '32px', letterSpacing: '-0.25px', fontWeight: '400' }],
+        'headline-md': ['20px', { lineHeight: '28px', letterSpacing: '-0.1px', fontWeight: '400' }],
+        'title-lg': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['15px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['13px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['13px', { lineHeight: '18px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.1px', fontWeight: '500' }],
+        'label-sm': ['12px', { lineHeight: '14px', letterSpacing: '0.3px', fontWeight: '600' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '200ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Alata&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Source+Code+Pro:wght@500&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    [hidden] { display: none !important; }
+    .sidebar-collapsed { width: 68px; }
+    .sidebar-expanded { width: 240px; }
+  </style>
+</head>
+<body class="bg-surface text-on-surface font-body antialiased">
+  <div class="min-h-screen flex bg-surface">
+
+    <!-- Collapsible Left Sidebar -->
+    <aside id="app-sidebar" class="sidebar-expanded shrink-0 bg-sidebar text-on-sidebar border-r border-sidebar-border flex flex-col min-h-screen transition-all duration-surface-enter ease-surface-enter">
+      <!-- Brand Header -->
+      <div class="h-16 px-gutter-lg flex items-center justify-between border-b border-sidebar-border shrink-0">
+        <div class="flex items-center gap-gutter-sm overflow-hidden">
+          <div class="w-8 h-8 rounded bg-primary-container flex items-center justify-center shrink-0">
+            <span class="material-symbols-outlined text-[18px] text-on-primary">grid_view</span>
+          </div>
+          <div class="sidebar-label flex flex-col">
+            <span data-design-text-token="title-md" class="font-title text-title-md text-on-sidebar leading-tight">Datastraw</span>
+            <span data-design-text-token="label-sm" class="font-label text-label-sm text-sidebar-muted">Ops Roster</span>
+          </div>
+        </div>
+        <button id="sidebar-toggle" type="button" aria-label="Toggle sidebar" class="w-7 h-7 rounded flex items-center justify-center text-sidebar-muted hover:text-on-sidebar hover:bg-sidebar-active transition-colors duration-state-change cursor-pointer">
+          <span class="material-symbols-outlined text-[18px]">dock_to_left</span>
+        </button>
+      </div>
+
+      <!-- Navigation Links -->
+      <nav aria-label="Primary Navigation" class="flex-1 py-gutter-md px-gutter-sm flex flex-col gap-1 overflow-y-auto">
+        <a href="ExecutiveDashboard.html" class="flex items-center gap-gutter-md px-gutter-md py-gutter-sm rounded bg-primary-container text-on-primary transition-colors duration-state-change">
+          <span class="material-symbols-outlined text-[18px] shrink-0">dashboard</span>
+          <span data-design-text-token="label-lg" class="sidebar-label font-label text-label-lg">Dashboard</span>
+        </a>
+        <a href="../monthly-roster/MonthlyRoster.html" class="flex items-center gap-gutter-md px-gutter-md py-gutter-sm rounded text-sidebar-muted hover:text-on-sidebar hover:bg-sidebar-active transition-colors duration-state-change">
+          <span class="material-symbols-outlined text-[18px] shrink-0">calendar_month</span>
+          <span data-design-text-token="label-lg" class="sidebar-label font-label text-label-lg">Monthly Roster</span>
+        </a>
+        <a href="#employees" class="flex items-center gap-gutter-md px-gutter-md py-gutter-sm rounded text-sidebar-muted hover:text-on-sidebar hover:bg-sidebar-active transition-colors duration-state-change">
+          <span class="material-symbols-outlined text-[18px] shrink-0">group</span>
+          <span data-design-text-token="label-lg" class="sidebar-label font-label text-label-lg">Employees</span>
+        </a>
+        <a href="#brands" class="flex items-center gap-gutter-md px-gutter-md py-gutter-sm rounded text-sidebar-muted hover:text-on-sidebar hover:bg-sidebar-active transition-colors duration-state-change">
+          <span class="material-symbols-outlined text-[18px] shrink-0">storefront</span>
+          <span data-design-text-token="label-lg" class="sidebar-label font-label text-label-lg">Brands</span>
+        </a>
+        <a href="#processes" class="flex items-center gap-gutter-md px-gutter-md py-gutter-sm rounded text-sidebar-muted hover:text-on-sidebar hover:bg-sidebar-active transition-colors duration-state-change">
+          <span class="material-symbols-outlined text-[18px] shrink-0">account_tree</span>
+          <span data-design-text-token="label-lg" class="sidebar-label font-label text-label-lg">Processes</span>
+        </a>
+        <a href="#pods" class="flex items-center gap-gutter-md px-gutter-md py-gutter-sm rounded text-sidebar-muted hover:text-on-sidebar hover:bg-sidebar-active transition-colors duration-state-change">
+          <span class="material-symbols-outlined text-[18px] shrink-0">workspaces</span>
+          <span data-design-text-token="label-lg" class="sidebar-label font-label text-label-lg">Operational Pods</span>
+        </a>
+        <a href="#assignments" class="flex items-center gap-gutter-md px-gutter-md py-gutter-sm rounded text-sidebar-muted hover:text-on-sidebar hover:bg-sidebar-active transition-colors duration-state-change">
+          <span class="material-symbols-outlined text-[18px] shrink-0">assignment_ind</span>
+          <span data-design-text-token="label-lg" class="sidebar-label font-label text-label-lg">Assignments</span>
+        </a>
+        <a href="#leave-management" class="flex items-center gap-gutter-md px-gutter-md py-gutter-sm rounded text-sidebar-muted hover:text-on-sidebar hover:bg-sidebar-active transition-colors duration-state-change">
+          <span class="material-symbols-outlined text-[18px] shrink-0">event_busy</span>
+          <span data-design-text-token="label-lg" class="sidebar-label font-label text-label-lg">Leave Management</span>
+        </a>
+        <a href="#holidays" class="flex items-center gap-gutter-md px-gutter-md py-gutter-sm rounded text-sidebar-muted hover:text-on-sidebar hover:bg-sidebar-active transition-colors duration-state-change">
+          <span class="material-symbols-outlined text-[18px] shrink-0">celebration</span>
+          <span data-design-text-token="label-lg" class="sidebar-label font-label text-label-lg">Holidays</span>
+        </a>
+        <a href="#coverage-rules" class="flex items-center gap-gutter-md px-gutter-md py-gutter-sm rounded text-sidebar-muted hover:text-on-sidebar hover:bg-sidebar-active transition-colors duration-state-change">
+          <span class="material-symbols-outlined text-[18px] shrink-0">rule</span>
+          <span data-design-text-token="label-lg" class="sidebar-label font-label text-label-lg">Coverage Rules</span>
+        </a>
+        <a href="#conflict-center" class="flex items-center justify-between px-gutter-md py-gutter-sm rounded text-sidebar-muted hover:text-on-sidebar hover:bg-sidebar-active transition-colors duration-state-change">
+          <div class="flex items-center gap-gutter-md">
+            <span class="material-symbols-outlined text-[18px] shrink-0">warning</span>
+            <span data-design-text-token="label-lg" class="sidebar-label font-label text-label-lg">Conflict Center</span>
+          </div>
+          <span data-component-id="badge-numeric" data-component-type="badge" data-component-variant="numeric" class="sidebar-label inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full bg-error text-on-error font-label text-label-sm tabular-nums">3</span>
+        </a>
+        <a href="#reports" class="flex items-center gap-gutter-md px-gutter-md py-gutter-sm rounded text-sidebar-muted hover:text-on-sidebar hover:bg-sidebar-active transition-colors duration-state-change">
+          <span class="material-symbols-outlined text-[18px] shrink-0">analytics</span>
+          <span data-design-text-token="label-lg" class="sidebar-label font-label text-label-lg">Reports</span>
+        </a>
+        <a href="#settings" class="flex items-center gap-gutter-md px-gutter-md py-gutter-sm rounded text-sidebar-muted hover:text-on-sidebar hover:bg-sidebar-active transition-colors duration-state-change">
+          <span class="material-symbols-outlined text-[18px] shrink-0">settings</span>
+          <span data-design-text-token="label-lg" class="sidebar-label font-label text-label-lg">Settings</span>
+        </a>
+      </nav>
+
+      <!-- Sidebar Footer -->
+      <div class="p-gutter-md border-t border-sidebar-border shrink-0">
+        <div class="flex items-center gap-gutter-sm">
+          <div class="w-8 h-8 rounded-full bg-sidebar-active flex items-center justify-center text-on-sidebar font-label text-label-md shrink-0">RM</div>
+          <div class="sidebar-label flex flex-col overflow-hidden">
+            <span data-design-text-token="label-md" class="font-label text-label-md text-on-sidebar">Rohan Malhotra</span>
+            <span data-design-text-token="label-sm" class="font-label text-label-sm text-sidebar-muted">Operations Manager</span>
+          </div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Workspace -->
+    <div class="flex-1 flex flex-col min-w-0 bg-surface">
+
+      <!-- Sticky Top Navigation -->
+      <header class="h-16 px-page-margin bg-surface border-b border-outline-variant flex items-center justify-between gap-gutter-lg sticky top-0 z-20 shrink-0">
+        <!-- Global Search -->
+        <div class="relative flex items-center w-80">
+          <span aria-hidden="true" class="material-symbols-outlined text-[18px] text-outline absolute left-3 pointer-events-none">search</span>
+          <input id="global-search" type="search" placeholder="Search employees, brands, pods..." aria-label="Global search" class="w-full pl-9 pr-gutter-md py-gutter-sm rounded border border-outline-variant bg-surface-container-low text-on-surface font-body text-body-md placeholder:text-outline focus:bg-surface focus:border-primary focus:ring-1 focus:ring-primary">
+        </div>
+
+        <!-- Right Controls -->
+        <div class="flex items-center gap-gutter-md">
+          <!-- Month Selector -->
+          <div class="flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded border border-outline-variant bg-surface-container-low">
+            <span class="material-symbols-outlined text-[16px] text-on-surface-variant">calendar_today</span>
+            <select id="month-selector" aria-label="Current month" class="bg-transparent border-0 p-0 pr-5 font-label text-label-md text-on-surface focus:ring-0 cursor-pointer">
+              <option value="2026-12" selected>December 2026</option>
+              <option value="2027-01">January 2027</option>
+              <option value="2026-11">November 2026</option>
+            </select>
+          </div>
+
+          <!-- Notifications -->
+          <button type="button" aria-label="Notifications" class="relative inline-flex items-center justify-center w-9 h-9 rounded bg-surface border border-outline-variant text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface transition-colors duration-state-change cursor-pointer">
+            <span class="material-symbols-outlined text-[18px]">notifications</span>
+            <span class="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-error"></span>
+          </button>
+
+          <!-- Quick Action -->
+          <a href="../monthly-roster/MonthlyRoster.html" data-component-id="button-with-icon" data-component-type="button" data-component-variant="with-icon" class="inline-flex items-center justify-center gap-gutter-sm px-gutter-lg py-gutter-sm rounded bg-primary-container text-on-primary-container font-label text-label-lg hover:bg-primary transition-colors duration-state-change cursor-pointer">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">auto_awesome</span>
+            <span data-design-text-token="label-lg">Generate Roster</span>
+          </a>
+        </div>
+      </header>
+
+      <!-- Main Content -->
+      <main class="flex-1 p-page-margin flex flex-col gap-gutter-xl max-w-[1440px] w-full mx-auto">
+
+        <!-- Page Header -->
+        <div class="flex flex-wrap items-end justify-between gap-gutter-md">
+          <div>
+            <h1 data-design-text-token="headline-lg" class="font-headline text-headline-lg text-on-surface">Operations Overview</h1>
+            <p data-design-text-token="body-md" class="font-body text-body-md text-on-surface-variant mt-1">Live staffing health across 5 pods, 10 D2C brands, and 32 operational specialists for December 2026.</p>
+          </div>
+          <div class="flex items-center gap-gutter-sm">
+            <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-success-container text-on-success-container font-label text-label-sm">
+              <span class="w-2 h-2 rounded-full bg-success"></span>
+              <span data-design-text-token="label-sm">Roster 94.2% Complete</span>
+            </span>
+          </div>
+        </div>
+
+        <!-- Primary KPI Grid (5 columns) -->
+        <section aria-label="Key Performance Indicators" class="grid grid-cols-5 gap-gutter-lg items-stretch">
+          <article data-component-id="card-elevated" data-component-type="card" data-component-variant="outlined" class="bg-surface-container-low border border-outline-variant rounded-md p-gutter-lg flex flex-col justify-between gap-gutter-sm h-full">
+            <header class="flex items-center justify-between gap-gutter-sm">
+              <span data-design-text-token="label-md" class="font-label text-label-md text-on-surface-variant">Total Employees</span>
+              <span class="material-symbols-outlined text-[18px] text-primary">groups</span>
+            </header>
+            <div>
+              <p data-design-text-token="display-lg" class="font-headline text-display-lg text-on-surface tabular-nums">32</p>
+              <p data-design-text-token="label-md" class="font-label text-label-md text-success mt-1">30 Active • 2 Notice</p>
+            </div>
+          </article>
+
+          <article data-component-id="card-elevated" data-component-type="card" data-component-variant="outlined" class="bg-surface-container-low border border-outline-variant rounded-md p-gutter-lg flex flex-col justify-between gap-gutter-sm h-full">
+            <header class="flex items-center justify-between gap-gutter-sm">
+              <span data-design-text-token="label-md" class="font-label text-label-md text-on-surface-variant">Active Brands</span>
+              <span class="material-symbols-outlined text-[18px] text-primary">storefront</span>
+            </header>
+            <div>
+              <p data-design-text-token="display-lg" class="font-headline text-display-lg text-on-surface tabular-nums">10</p>
+              <p data-design-text-token="label-md" class="font-label text-label-md text-on-surface-variant mt-1">8 Single • 2 Multi-staff</p>
+            </div>
+          </article>
+
+          <article data-component-id="card-elevated" data-component-type="card" data-component-variant="outlined" class="bg-surface-container-low border border-outline-variant rounded-md p-gutter-lg flex flex-col justify-between gap-gutter-sm h-full">
+            <header class="flex items-center justify-between gap-gutter-sm">
+              <span data-design-text-token="label-md" class="font-label text-label-md text-on-surface-variant">Operational Pods</span>
+              <span class="material-symbols-outlined text-[18px] text-primary">workspaces</span>
+            </header>
+            <div>
+              <p data-design-text-token="display-lg" class="font-headline text-display-lg text-on-surface tabular-nums">5</p>
+              <p data-design-text-token="label-md" class="font-label text-label-md text-on-surface-variant mt-1">5 Core Processes</p>
+            </div>
+          </article>
+
+          <article data-component-id="card-elevated" data-component-type="card" data-component-variant="outlined" class="bg-surface-container-low border border-outline-variant rounded-md p-gutter-lg flex flex-col justify-between gap-gutter-sm h-full">
+            <header class="flex items-center justify-between gap-gutter-sm">
+              <span data-design-text-token="label-md" class="font-label text-label-md text-on-surface-variant">Working Today</span>
+              <span class="material-symbols-outlined text-[18px] text-success">check_circle</span>
+            </header>
+            <div>
+              <p data-design-text-token="display-lg" class="font-headline text-display-lg text-on-surface tabular-nums">26</p>
+              <p data-design-text-token="label-md" class="font-label text-label-md text-on-surface-variant mt-1">2 Leave • 4 Weekly Off</p>
+            </div>
+          </article>
+
+          <article data-component-id="card-elevated" data-component-type="card" data-component-variant="outlined" class="bg-error-container border border-outline-variant rounded-md p-gutter-lg flex flex-col justify-between gap-gutter-sm h-full">
+            <header class="flex items-center justify-between gap-gutter-sm">
+              <span data-design-text-token="label-md" class="font-label text-label-md text-on-error-container">Unresolved Conflicts</span>
+              <span class="material-symbols-outlined text-[18px] text-error">error</span>
+            </header>
+            <div>
+              <p data-design-text-token="display-lg" class="font-headline text-display-lg text-on-error-container tabular-nums">3</p>
+              <p data-design-text-token="label-md" class="font-label text-label-md text-on-error-container mt-1">2 Brands Understaffed</p>
+            </div>
+          </article>
+        </section>
+
+        <!-- Charts Row: Weekly Staffing Trend + Pod Distribution -->
+        <section class="grid grid-cols-12 gap-gutter-xl items-stretch">
+          <!-- Weekly Staffing Trends (8 cols) -->
+          <div class="col-span-8 bg-surface border border-outline-variant rounded-md p-gutter-xl flex flex-col gap-gutter-lg">
+            <div class="flex items-center justify-between">
+              <div>
+                <h2 data-design-text-token="title-lg" class="font-title text-title-lg text-on-surface">Weekly Staffing &amp; Coverage Trend</h2>
+                <p data-design-text-token="body-md" class="font-body text-body-md text-on-surface-variant">Scheduled working shifts vs. weekly offs &amp; leaves across December 2026</p>
+              </div>
+              <div class="flex items-center gap-gutter-lg">
+                <span class="inline-flex items-center gap-1.5 font-label text-label-sm text-on-surface-variant">
+                  <span class="w-2.5 h-2.5 rounded-full bg-primary"></span>Working
+                </span>
+                <span class="inline-flex items-center gap-1.5 font-label text-label-sm text-on-surface-variant">
+                  <span class="w-2.5 h-2.5 rounded-full bg-outline"></span>Off / Leave
+                </span>
+              </div>
+            </div>
+
+            <!-- Crisp SVG Bar/Trend Chart -->
+            <div class="w-full h-56">
+              <svg viewBox="0 0 640 200" class="w-full h-full overflow-visible" role="img" aria-label="Weekly staffing trend chart">
+                <!-- Gridlines -->
+                <line x1="36" y1="20" x2="620" y2="20" stroke="#E2E8F0" stroke-dasharray="3 3"></line>
+                <line x1="36" y1="65" x2="620" y2="65" stroke="#E2E8F0" stroke-dasharray="3 3"></line>
+                <line x1="36" y1="110" x2="620" y2="110" stroke="#E2E8F0" stroke-dasharray="3 3"></line>
+                <line x1="36" y1="155" x2="620" y2="155" stroke="#E2E8F0"></line>
+                <!-- Y-axis labels -->
+                <text x="28" y="24" text-anchor="end" fill="#64748B" font-size="11" font-family="Instrument Sans">32</text>
+                <text x="28" y="69" text-anchor="end" fill="#64748B" font-size="11" font-family="Instrument Sans">24</text>
+                <text x="28" y="114" text-anchor="end" fill="#64748B" font-size="11" font-family="Instrument Sans">16</text>
+                <text x="28" y="159" text-anchor="end" fill="#64748B" font-size="11" font-family="Instrument Sans">0</text>
+                <!-- Bars for 7 days of current week -->
+                <!-- Mon -->
+                <rect x="64" y="34" width="28" height="121" rx="4" fill="#2563EB"></rect>
+                <rect x="96" y="132" width="20" height="23" rx="4" fill="#CBD5E1"></rect>
+                <text x="88" y="178" text-anchor="middle" fill="#475569" font-size="12" font-family="Instrument Sans">Mon</text>
+                <!-- Tue -->
+                <rect x="144" y="30" width="28" height="125" rx="4" fill="#2563EB"></rect>
+                <rect x="176" y="136" width="20" height="19" rx="4" fill="#CBD5E1"></rect>
+                <text x="168" y="178" text-anchor="middle" fill="#475569" font-size="12" font-family="Instrument Sans">Tue</text>
+                <!-- Wed -->
+                <rect x="224" y="38" width="28" height="117" rx="4" fill="#2563EB"></rect>
+                <rect x="256" y="128" width="20" height="27" rx="4" fill="#CBD5E1"></rect>
+                <text x="248" y="178" text-anchor="middle" fill="#0F172A" font-weight="600" font-size="12" font-family="Instrument Sans">Wed</text>
+                <!-- Thu -->
+                <rect x="304" y="34" width="28" height="121" rx="4" fill="#2563EB"></rect>
+                <rect x="336" y="132" width="20" height="23" rx="4" fill="#CBD5E1"></rect>
+                <text x="328" y="178" text-anchor="middle" fill="#475569" font-size="12" font-family="Instrument Sans">Thu</text>
+                <!-- Fri -->
+                <rect x="384" y="42" width="28" height="113" rx="4" fill="#2563EB"></rect>
+                <rect x="416" y="124" width="20" height="31" rx="4" fill="#CBD5E1"></rect>
+                <text x="408" y="178" text-anchor="middle" fill="#475569" font-size="12" font-family="Instrument Sans">Fri</text>
+                <!-- Sat -->
+                <rect x="464" y="54" width="28" height="101" rx="4" fill="#2563EB"></rect>
+                <rect x="496" y="112" width="20" height="43" rx="4" fill="#CBD5E1"></rect>
+                <text x="488" y="178" text-anchor="middle" fill="#475569" font-size="12" font-family="Instrument Sans">Sat</text>
+                <!-- Sun -->
+                <rect x="544" y="94" width="28" height="61" rx="4" fill="#2563EB"></rect>
+                <rect x="576" y="72" width="20" height="83" rx="4" fill="#CBD5E1"></rect>
+                <text x="568" y="178" text-anchor="middle" fill="#475569" font-size="12" font-family="Instrument Sans">Sun</text>
+              </svg>
+            </div>
+          </div>
+
+          <!-- Pod Distribution (4 cols) -->
+          <div class="col-span-4 bg-surface border border-outline-variant rounded-md p-gutter-xl flex flex-col justify-between gap-gutter-md">
+            <div>
+              <h2 data-design-text-token="title-lg" class="font-title text-title-lg text-on-surface">Pod Distribution</h2>
+              <p data-design-text-token="body-md" class="font-body text-body-md text-on-surface-variant">32 employees across 5 operational pods</p>
+            </div>
+
+            <div class="flex flex-col gap-gutter-md">
+              <div class="flex flex-col gap-1">
+                <div class="flex justify-between font-label text-label-md">
+                  <span class="text-on-surface">Pod Alpha (Beauty &amp; Care)</span>
+                  <span class="text-on-surface-variant tabular-nums">8</span>
+                </div>
+                <div class="w-full h-2 rounded-full bg-surface-container">
+                  <div class="h-2 rounded-full bg-primary-container w-[80%]"></div>
+                </div>
+              </div>
+
+              <div class="flex flex-col gap-1">
+                <div class="flex justify-between font-label text-label-md">
+                  <span class="text-on-surface">Pod Bravo (Apparel &amp; Fit)</span>
+                  <span class="text-on-surface-variant tabular-nums">7</span>
+                </div>
+                <div class="w-full h-2 rounded-full bg-surface-container">
+                  <div class="h-2 rounded-full bg-primary-container w-[70%]"></div>
+                </div>
+              </div>
+
+              <div class="flex flex-col gap-1">
+                <div class="flex justify-between font-label text-label-md">
+                  <span class="text-on-surface">Pod Charlie (Wellness)</span>
+                  <span class="text-on-surface-variant tabular-nums">6</span>
+                </div>
+                <div class="w-full h-2 rounded-full bg-surface-container">
+                  <div class="h-2 rounded-full bg-primary-container w-[60%]"></div>
+                </div>
+              </div>
+
+              <div class="flex flex-col gap-1">
+                <div class="flex justify-between font-label text-label-md">
+                  <span class="text-on-surface">Pod Delta (Home &amp; Living)</span>
+                  <span class="text-on-surface-variant tabular-nums">6</span>
+                </div>
+                <div class="w-full h-2 rounded-full bg-surface-container">
+                  <div class="h-2 rounded-full bg-primary-container w-[60%]"></div>
+                </div>
+              </div>
+
+              <div class="flex flex-col gap-1">
+                <div class="flex justify-between font-label text-label-md">
+                  <span class="text-on-surface">Pod Echo (Electronics)</span>
+                  <span class="text-on-surface-variant tabular-nums">5</span>
+                </div>
+                <div class="w-full h-2 rounded-full bg-surface-container">
+                  <div class="h-2 rounded-full bg-primary-container w-[50%]"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Bottom Grid: Brand Coverage Status + Upcoming Leaves & Recent Activity -->
+        <section class="grid grid-cols-12 gap-gutter-xl items-start">
+          <!-- Brand Coverage Overview Table (7 cols) -->
+          <div class="col-span-7 bg-surface border border-outline-variant rounded-md overflow-hidden">
+            <div class="px-gutter-xl py-gutter-lg border-b border-outline-variant flex items-center justify-between">
+              <div>
+                <h2 data-design-text-token="title-lg" class="font-title text-title-lg text-on-surface">Brand Staffing &amp; Coverage Status</h2>
+                <p data-design-text-token="body-md" class="font-body text-body-md text-on-surface-variant">80% single-resource dedicated owners, 20% multi-employee teams</p>
+              </div>
+              <a href="../monthly-roster/MonthlyRoster.html" class="font-label text-label-md text-primary hover:underline">Open Roster</a>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left border-collapse">
+                <thead class="bg-surface-container-low border-b border-outline-variant">
+                  <tr>
+                    <th scope="col" class="px-gutter-lg py-gutter-md font-label text-label-md text-on-surface-variant">Brand</th>
+                    <th scope="col" class="px-gutter-lg py-gutter-md font-label text-label-md text-on-surface-variant">Model</th>
+                    <th scope="col" class="px-gutter-lg py-gutter-md font-label text-label-md text-on-surface-variant">Calendar</th>
+                    <th scope="col" class="px-gutter-lg py-gutter-md font-label text-label-md text-on-surface-variant">Staff</th>
+                    <th scope="col" class="px-gutter-lg py-gutter-md font-label text-label-md text-on-surface-variant">Coverage</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-outline-variant">
+                  <tr class="hover:bg-surface-container-low transition-colors duration-state-change">
+                    <td class="px-gutter-lg py-gutter-md font-body text-body-md text-on-surface font-medium">GlowCraft D2C</td>
+                    <td class="px-gutter-lg py-gutter-md font-body text-body-md text-on-surface-variant">Single Owner</td>
+                    <td class="px-gutter-lg py-gutter-md font-body text-body-md text-on-surface-variant">365-Day</td>
+                    <td class="px-gutter-lg py-gutter-md font-mono text-mono-sm text-on-surface tabular-nums">1</td>
+                    <td class="px-gutter-lg py-gutter-md"><span class="inline-flex px-2.5 py-0.5 rounded-full bg-error-container text-on-error-container font-label text-label-sm tabular-nums">87.1% (Gap)</span></td>
+                  </tr>
+                  <tr class="hover:bg-surface-container-low transition-colors duration-state-change">
+                    <td class="px-gutter-lg py-gutter-md font-body text-body-md text-on-surface font-medium">AuraFit Athleisure</td>
+                    <td class="px-gutter-lg py-gutter-md font-body text-body-md text-on-surface-variant">Multi-Staff</td>
+                    <td class="px-gutter-lg py-gutter-md font-body text-body-md text-on-surface-variant">365-Day</td>
+                    <td class="px-gutter-lg py-gutter-md font-mono text-mono-sm text-on-surface tabular-nums">3</td>
+                    <td class="px-gutter-lg py-gutter-md"><span class="inline-flex px-2.5 py-0.5 rounded-full bg-success-container text-on-success-container font-label text-label-sm tabular-nums">100%</span></td>
+                  </tr>
+                  <tr class="hover:bg-surface-container-low transition-colors duration-state-change">
+                    <td class="px-gutter-lg py-gutter-md font-body text-body-md text-on-surface font-medium">VelvetSkin Organics</td>
+                    <td class="px-gutter-lg py-gutter-md font-body text-body-md text-on-surface-variant">Single Owner</td>
+                    <td class="px-gutter-lg py-gutter-md font-body text-body-md text-on-surface-variant">Daily ex. Hol</td>
+                    <td class="px-gutter-lg py-gutter-md font-mono text-mono-sm text-on-surface tabular-nums">1</td>
+                    <td class="px-gutter-lg py-gutter-md"><span class="inline-flex px-2.5 py-0.5 rounded-full bg-success-container text-on-success-container font-label text-label-sm tabular-nums">100%</span></td>
+                  </tr>
+                  <tr class="hover:bg-surface-container-low transition-colors duration-state-change">
+                    <td class="px-gutter-lg py-gutter-md font-body text-body-md text-on-surface font-medium">PureBite Nutrition</td>
+                    <td class="px-gutter-lg py-gutter-md font-body text-body-md text-on-surface-variant">Multi-Staff</td>
+                    <td class="px-gutter-lg py-gutter-md font-body text-body-md text-on-surface-variant">365-Day</td>
+                    <td class="px-gutter-lg py-gutter-md font-mono text-mono-sm text-on-surface tabular-nums">3</td>
+                    <td class="px-gutter-lg py-gutter-md"><span class="inline-flex px-2.5 py-0.5 rounded-full bg-success-container text-on-success-container font-label text-label-sm tabular-nums">100%</span></td>
+                  </tr>
+                  <tr class="hover:bg-surface-container-low transition-colors duration-state-change">
+                    <td class="px-gutter-lg py-gutter-md font-body text-body-md text-on-surface font-medium">NestCraft Home</td>
+                    <td class="px-gutter-lg py-gutter-md font-body text-body-md text-on-surface-variant">Single Owner</td>
+                    <td class="px-gutter-lg py-gutter-md font-body text-body-md text-on-surface-variant">Sun &amp; Hol Off</td>
+                    <td class="px-gutter-lg py-gutter-md font-mono text-mono-sm text-on-surface tabular-nums">1</td>
+                    <td class="px-gutter-lg py-gutter-md"><span class="inline-flex px-2.5 py-0.5 rounded-full bg-warning-container text-on-warning-container font-label text-label-sm tabular-nums">92.3% (1 Gap)</span></td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- Upcoming Leaves & Recent Roster Activity (5 cols) -->
+          <div class="col-span-5 flex flex-col gap-gutter-xl">
+            <!-- Upcoming Leaves -->
+            <div class="bg-surface border border-outline-variant rounded-md p-gutter-xl flex flex-col gap-gutter-md">
+              <div class="flex items-center justify-between">
+                <h2 data-design-text-token="title-lg" class="font-title text-title-lg text-on-surface">Upcoming Approved Leaves</h2>
+                <span class="font-label text-label-sm text-on-surface-variant tabular-nums">Next 7 Days</span>
+              </div>
+              <div class="divide-y divide-outline-variant">
+                <div class="py-gutter-sm flex items-center justify-between gap-gutter-sm">
+                  <div>
+                    <p class="font-body text-body-md text-on-surface font-medium">Aarav Mehta <span class="text-on-surface-variant font-normal">• GlowCraft D2C</span></p>
+                    <p class="font-label text-label-sm text-error">24–26 Dec 2026 • Single-resource impact</p>
+                  </div>
+                  <span class="px-2 py-0.5 rounded-full bg-error-container text-on-error-container font-label text-label-sm">Conflict</span>
+                </div>
+                <div class="py-gutter-sm flex items-center justify-between gap-gutter-sm">
+                  <div>
+                    <p class="font-body text-body-md text-on-surface font-medium">Sneha Nair <span class="text-on-surface-variant font-normal">• AuraFit</span></p>
+                    <p class="font-label text-label-sm text-on-surface-variant">26–27 Dec 2026 • Covered by team</p>
+                  </div>
+                  <span class="px-2 py-0.5 rounded-full bg-success-container text-on-success-container font-label text-label-sm">Covered</span>
+                </div>
+                <div class="py-gutter-sm flex items-center justify-between gap-gutter-sm">
+                  <div>
+                    <p class="font-body text-body-md text-on-surface font-medium">Kabir Verma <span class="text-on-surface-variant font-normal">• NestCraft Home</span></p>
+                    <p class="font-label text-label-sm text-warning">28 Dec 2026 • Pending backup</p>
+                  </div>
+                  <span class="px-2 py-0.5 rounded-full bg-warning-container text-on-warning-container font-label text-label-sm">Review</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Recent Roster Activities -->
+            <div class="bg-surface-container-low border border-outline-variant rounded-md p-gutter-xl flex flex-col gap-gutter-md">
+              <h2 data-design-text-token="title-lg" class="font-title text-title-lg text-on-surface">Recent Roster Activity</h2>
+              <ul class="flex flex-col gap-gutter-sm text-body-md text-on-surface-variant">
+                <li class="flex items-start gap-gutter-sm">
+                  <span class="material-symbols-outlined text-[16px] text-primary mt-0.5">auto_awesome</span>
+                  <span><strong class="text-on-surface font-medium">Dec 2026 Draft v3</strong> generated by Rohan Malhotra (812 shifts)</span>
+                </li>
+                <li class="flex items-start gap-gutter-sm">
+                  <span class="material-symbols-outlined text-[16px] text-success mt-0.5">verified</span>
+                  <span><strong class="text-on-surface font-medium">AuraFit Athleisure</strong> maintained 100% coverage during Sneha&#39;s leave</span>
+                </li>
+                <li class="flex items-start gap-gutter-sm">
+                  <span class="material-symbols-outlined text-[16px] text-warning mt-0.5">event_busy</span>
+                  <span><strong class="text-on-surface font-medium">Christmas Holiday (25 Dec)</strong> applied to 6 non-365 brands</span>
+                </li>
+              </ul>
+            </div>
+          </div>
+        </section>
+
+      </main>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const sidebar = document.getElementById('app-sidebar');
+      const toggle = document.getElementById('sidebar-toggle');
+      const labels = document.querySelectorAll('.sidebar-label');
+      let collapsed = false;
+
+      if (toggle && sidebar) {
+        toggle.addEventListener('click', function () {
+          collapsed = !collapsed;
+          sidebar.classList.toggle('sidebar-expanded', !collapsed);
+          sidebar.classList.toggle('sidebar-collapsed', collapsed);
+          labels.forEach(function (el) {
+            el.hidden = collapsed;
+          });
+        });
+      }
+    })();
+  </script>
+
+
+</body></html>

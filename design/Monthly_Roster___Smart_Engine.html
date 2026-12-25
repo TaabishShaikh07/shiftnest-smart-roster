@@ -1,0 +1,625 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Monthly Roster &amp; Smart Engine — Datastraw Ops</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" data-stitch-original-src="e586ff6f420a8c41===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'primary': '#004AC6',
+        'on-primary': '#FFFFFF',
+        'primary-container': '#2563EB',
+        'on-primary-container': '#FFFFFF',
+        'primary-tint': '#EFF6FF',
+        'on-primary-tint': '#1E40AF',
+        'secondary': '#495C95',
+        'on-secondary': '#FFFFFF',
+        'secondary-container': '#E2E8F0',
+        'on-secondary-container': '#1E293B',
+        'sidebar': '#0F172A',
+        'on-sidebar': '#F8FAFC',
+        'sidebar-muted': '#94A3B8',
+        'sidebar-active': '#1E293B',
+        'sidebar-border': '#1E293B',
+        'background': '#FFFFFF',
+        'on-background': '#0F172A',
+        'surface': '#FFFFFF',
+        'surface-container-low': '#F8FAFC',
+        'surface-container': '#F1F5F9',
+        'surface-container-high': '#E2E8F0',
+        'on-surface': '#0F172A',
+        'on-surface-variant': '#475569',
+        'outline': '#64748B',
+        'outline-variant': '#E2E8F0',
+        'success': '#15803D',
+        'on-success': '#FFFFFF',
+        'success-container': '#DCFCE7',
+        'on-success-container': '#14532D',
+        'warning': '#B45309',
+        'on-warning': '#FFFFFF',
+        'warning-container': '#FEF3C7',
+        'on-warning-container': '#78350F',
+        'error': '#BA1A1A',
+        'on-error': '#FFFFFF',
+        'error-container': '#FEE2E2',
+        'on-error-container': '#991B1B',
+        'info': '#0369A1',
+        'on-info': '#FFFFFF',
+        'info-container': '#E0F2FE',
+        'on-info-container': '#0C4A6E',
+        'purple': '#7E22CE',
+        'on-purple': '#FFFFFF',
+        'purple-container': '#F3E8FF',
+        'on-purple-container': '#581C87',
+      },
+      borderRadius: {
+        'sm': '6px',
+        'DEFAULT': '8px',
+        'md': '12px',
+        'lg': '16px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '12px',
+        'gutter-lg': '16px',
+        'gutter-xl': '24px',
+        'section': '32px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Alata"', 'sans-serif'],
+        'headline': ['"Alata"', 'sans-serif'],
+        'title': ['"Instrument Sans"', 'sans-serif'],
+        'body': ['"Instrument Sans"', 'sans-serif'],
+        'label': ['"Instrument Sans"', 'sans-serif'],
+        'mono': ['"Source Code Pro"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['32px', { lineHeight: '40px', letterSpacing: '-0.5px', fontWeight: '400' }],
+        'display-lg-mobile': ['28px', { lineHeight: '36px', letterSpacing: '-0.25px', fontWeight: '400' }],
+        'headline-lg': ['24px', { lineHeight: '32px', letterSpacing: '-0.25px', fontWeight: '400' }],
+        'headline-md': ['20px', { lineHeight: '28px', letterSpacing: '-0.1px', fontWeight: '400' }],
+        'title-lg': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '600' }],
+        'title-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['15px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['13px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['13px', { lineHeight: '18px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.1px', fontWeight: '500' }],
+        'label-sm': ['12px', { lineHeight: '14px', letterSpacing: '0.3px', fontWeight: '600' }],
+        'mono-sm': ['12px', { lineHeight: '16px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '200ms',
+        'surface-exit': '150ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Alata&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Source+Code+Pro:wght@500&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    [hidden] { display: none !important; }
+    .sidebar-collapsed { width: 68px; }
+    .sidebar-expanded { width: 240px; }
+  </style>
+</head>
+<body class="bg-surface text-on-surface font-body antialiased">
+  <div class="min-h-screen flex bg-surface">
+
+    <!-- Collapsible Left Sidebar (Exact Shell Parity) -->
+    <aside id="app-sidebar" class="sidebar-expanded shrink-0 bg-sidebar text-on-sidebar border-r border-sidebar-border flex flex-col min-h-screen transition-all duration-surface-enter ease-surface-enter">
+      <div class="h-16 px-gutter-lg flex items-center justify-between border-b border-sidebar-border shrink-0">
+        <div class="flex items-center gap-gutter-sm overflow-hidden">
+          <div class="w-8 h-8 rounded bg-primary-container flex items-center justify-center shrink-0">
+            <span class="material-symbols-outlined text-[18px] text-on-primary">grid_view</span>
+          </div>
+          <div class="sidebar-label flex flex-col">
+            <span data-design-text-token="title-md" class="font-title text-title-md text-on-sidebar leading-tight">Datastraw</span>
+            <span data-design-text-token="label-sm" class="font-label text-label-sm text-sidebar-muted">Ops Roster</span>
+          </div>
+        </div>
+        <button id="sidebar-toggle" type="button" aria-label="Toggle sidebar" class="w-7 h-7 rounded flex items-center justify-center text-sidebar-muted hover:text-on-sidebar hover:bg-sidebar-active transition-colors duration-state-change cursor-pointer">
+          <span class="material-symbols-outlined text-[18px]">dock_to_left</span>
+        </button>
+      </div>
+
+      <nav aria-label="Primary Navigation" class="flex-1 py-gutter-md px-gutter-sm flex flex-col gap-1 overflow-y-auto">
+        <a href="../dashboard/ExecutiveDashboard.html" class="flex items-center gap-gutter-md px-gutter-md py-gutter-sm rounded text-sidebar-muted hover:text-on-sidebar hover:bg-sidebar-active transition-colors duration-state-change">
+          <span class="material-symbols-outlined text-[18px] shrink-0">dashboard</span>
+          <span data-design-text-token="label-lg" class="sidebar-label font-label text-label-lg">Dashboard</span>
+        </a>
+        <a href="MonthlyRoster.html" class="flex items-center gap-gutter-md px-gutter-md py-gutter-sm rounded bg-primary-container text-on-primary transition-colors duration-state-change">
+          <span class="material-symbols-outlined text-[18px] shrink-0">calendar_month</span>
+          <span data-design-text-token="label-lg" class="sidebar-label font-label text-label-lg">Monthly Roster</span>
+        </a>
+        <a href="#employees" class="flex items-center gap-gutter-md px-gutter-md py-gutter-sm rounded text-sidebar-muted hover:text-on-sidebar hover:bg-sidebar-active transition-colors duration-state-change">
+          <span class="material-symbols-outlined text-[18px] shrink-0">group</span>
+          <span data-design-text-token="label-lg" class="sidebar-label font-label text-label-lg">Employees</span>
+        </a>
+        <a href="#brands" class="flex items-center gap-gutter-md px-gutter-md py-gutter-sm rounded text-sidebar-muted hover:text-on-sidebar hover:bg-sidebar-active transition-colors duration-state-change">
+          <span class="material-symbols-outlined text-[18px] shrink-0">storefront</span>
+          <span data-design-text-token="label-lg" class="sidebar-label font-label text-label-lg">Brands</span>
+        </a>
+        <a href="#processes" class="flex items-center gap-gutter-md px-gutter-md py-gutter-sm rounded text-sidebar-muted hover:text-on-sidebar hover:bg-sidebar-active transition-colors duration-state-change">
+          <span class="material-symbols-outlined text-[18px] shrink-0">account_tree</span>
+          <span data-design-text-token="label-lg" class="sidebar-label font-label text-label-lg">Processes</span>
+        </a>
+        <a href="#pods" class="flex items-center gap-gutter-md px-gutter-md py-gutter-sm rounded text-sidebar-muted hover:text-on-sidebar hover:bg-sidebar-active transition-colors duration-state-change">
+          <span class="material-symbols-outlined text-[18px] shrink-0">workspaces</span>
+          <span data-design-text-token="label-lg" class="sidebar-label font-label text-label-lg">Operational Pods</span>
+        </a>
+        <a href="#assignments" class="flex items-center gap-gutter-md px-gutter-md py-gutter-sm rounded text-sidebar-muted hover:text-on-sidebar hover:bg-sidebar-active transition-colors duration-state-change">
+          <span class="material-symbols-outlined text-[18px] shrink-0">assignment_ind</span>
+          <span data-design-text-token="label-lg" class="sidebar-label font-label text-label-lg">Assignments</span>
+        </a>
+        <a href="#leave-management" class="flex items-center gap-gutter-md px-gutter-md py-gutter-sm rounded text-sidebar-muted hover:text-on-sidebar hover:bg-sidebar-active transition-colors duration-state-change">
+          <span class="material-symbols-outlined text-[18px] shrink-0">event_busy</span>
+          <span data-design-text-token="label-lg" class="sidebar-label font-label text-label-lg">Leave Management</span>
+        </a>
+        <a href="#holidays" class="flex items-center gap-gutter-md px-gutter-md py-gutter-sm rounded text-sidebar-muted hover:text-on-sidebar hover:bg-sidebar-active transition-colors duration-state-change">
+          <span class="material-symbols-outlined text-[18px] shrink-0">celebration</span>
+          <span data-design-text-token="label-lg" class="sidebar-label font-label text-label-lg">Holidays</span>
+        </a>
+        <a href="#coverage-rules" class="flex items-center gap-gutter-md px-gutter-md py-gutter-sm rounded text-sidebar-muted hover:text-on-sidebar hover:bg-sidebar-active transition-colors duration-state-change">
+          <span class="material-symbols-outlined text-[18px] shrink-0">rule</span>
+          <span data-design-text-token="label-lg" class="sidebar-label font-label text-label-lg">Coverage Rules</span>
+        </a>
+        <a href="#conflict-center" class="flex items-center justify-between px-gutter-md py-gutter-sm rounded text-sidebar-muted hover:text-on-sidebar hover:bg-sidebar-active transition-colors duration-state-change">
+          <div class="flex items-center gap-gutter-md">
+            <span class="material-symbols-outlined text-[18px] shrink-0">warning</span>
+            <span data-design-text-token="label-lg" class="sidebar-label font-label text-label-lg">Conflict Center</span>
+          </div>
+          <span id="sidebar-conflict-count" data-component-id="badge-numeric" data-component-type="badge" data-component-variant="numeric" class="sidebar-label inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full bg-error text-on-error font-label text-label-sm tabular-nums">3</span>
+        </a>
+        <a href="#reports" class="flex items-center gap-gutter-md px-gutter-md py-gutter-sm rounded text-sidebar-muted hover:text-on-sidebar hover:bg-sidebar-active transition-colors duration-state-change">
+          <span class="material-symbols-outlined text-[18px] shrink-0">analytics</span>
+          <span data-design-text-token="label-lg" class="sidebar-label font-label text-label-lg">Reports</span>
+        </a>
+        <a href="#settings" class="flex items-center gap-gutter-md px-gutter-md py-gutter-sm rounded text-sidebar-muted hover:text-on-sidebar hover:bg-sidebar-active transition-colors duration-state-change">
+          <span class="material-symbols-outlined text-[18px] shrink-0">settings</span>
+          <span data-design-text-token="label-lg" class="sidebar-label font-label text-label-lg">Settings</span>
+        </a>
+      </nav>
+
+      <div class="p-gutter-md border-t border-sidebar-border shrink-0">
+        <div class="flex items-center gap-gutter-sm">
+          <div class="w-8 h-8 rounded-full bg-sidebar-active flex items-center justify-center text-on-sidebar font-label text-label-md shrink-0">RM</div>
+          <div class="sidebar-label flex flex-col overflow-hidden">
+            <span data-design-text-token="label-md" class="font-label text-label-md text-on-sidebar">Rohan Malhotra</span>
+            <span data-design-text-token="label-sm" class="font-label text-label-sm text-sidebar-muted">Operations Manager</span>
+          </div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Workspace -->
+    <div class="flex-1 flex flex-col min-w-0 bg-surface">
+
+      <!-- Sticky Top Navigation -->
+      <header class="h-16 px-page-margin bg-surface border-b border-outline-variant flex items-center justify-between gap-gutter-lg sticky top-0 z-20 shrink-0">
+        <div class="relative flex items-center w-80">
+          <span aria-hidden="true" class="material-symbols-outlined text-[18px] text-outline absolute left-3 pointer-events-none">search</span>
+          <input id="roster-search" type="search" placeholder="Filter employee by name or ID..." aria-label="Search roster" class="w-full pl-9 pr-gutter-md py-gutter-sm rounded border border-outline-variant bg-surface-container-low text-on-surface font-body text-body-md placeholder:text-outline focus:bg-surface focus:border-primary focus:ring-1 focus:ring-primary">
+        </div>
+
+        <div class="flex items-center gap-gutter-md">
+          <div class="flex items-center gap-gutter-xs px-gutter-md py-gutter-xs rounded border border-outline-variant bg-surface-container-low">
+            <span class="material-symbols-outlined text-[16px] text-on-surface-variant">calendar_today</span>
+            <select id="roster-month" aria-label="Roster month and year" class="bg-transparent border-0 p-0 pr-5 font-label text-label-md text-on-surface focus:ring-0 cursor-pointer">
+              <option value="2026-12" selected>December 2026</option>
+              <option value="2027-01">January 2027</option>
+            </select>
+          </div>
+
+          <button id="export-csv-btn" type="button" class="inline-flex items-center gap-1.5 px-gutter-md py-gutter-sm rounded bg-surface border border-outline-variant text-on-surface font-label text-label-md hover:bg-surface-container-low transition-colors duration-state-change cursor-pointer">
+            <span class="material-symbols-outlined text-[16px]">download</span>
+            <span data-design-text-token="label-md">Export CSV</span>
+          </button>
+
+          <button id="publish-roster-btn" type="button" class="inline-flex items-center gap-1.5 px-gutter-md py-gutter-sm rounded bg-surface border border-outline-variant text-on-surface font-label text-label-md hover:bg-surface-container-low transition-colors duration-state-change cursor-pointer">
+            <span class="material-symbols-outlined text-[16px] text-success">publish</span>
+            <span data-design-text-token="label-md">Publish Roster</span>
+          </button>
+
+          <button id="generate-roster-btn" type="button" data-component-id="button-with-icon" data-component-type="button" data-component-variant="with-icon" class="inline-flex items-center justify-center gap-gutter-sm px-gutter-lg py-gutter-sm rounded bg-primary-container text-on-primary-container font-label text-label-lg hover:bg-primary transition-colors duration-state-change cursor-pointer">
+            <span class="material-symbols-outlined text-[18px]" aria-hidden="true">auto_awesome</span>
+            <span data-design-text-token="label-lg">Generate Monthly Roster</span>
+          </button>
+        </div>
+      </header>
+
+      <!-- Main Roster Content -->
+      <main class="flex-1 p-page-margin flex flex-col gap-gutter-lg min-w-0">
+
+        <!-- Title + Status + Legend -->
+        <div class="flex flex-wrap items-center justify-between gap-gutter-md">
+          <div>
+            <div class="flex items-center gap-gutter-sm">
+              <h1 data-design-text-token="headline-lg" class="font-headline text-headline-lg text-on-surface">Monthly Roster</h1>
+              <span id="roster-status-pill" class="inline-flex items-center px-2.5 py-0.5 rounded-full bg-warning-container text-on-warning-container font-label text-label-sm">DRAFT v3</span>
+            </div>
+            <p data-design-text-token="body-md" class="font-body text-body-md text-on-surface-variant mt-0.5">Click any schedule cell to manually override status. Engine validates leaves, holidays, and minimum staffing.</p>
+          </div>
+
+          <!-- Status Legend -->
+          <div class="flex flex-wrap items-center gap-gutter-sm">
+            <span class="px-2.5 py-0.5 rounded-full bg-success-container text-on-success-container font-label text-label-sm">W = WORKING</span>
+            <span class="px-2.5 py-0.5 rounded-full bg-surface-container text-on-surface-variant font-label text-label-sm">WO = WEEKLY OFF</span>
+            <span class="px-2.5 py-0.5 rounded-full bg-error-container text-on-error-container font-label text-label-sm">L = LEAVE</span>
+            <span class="px-2.5 py-0.5 rounded-full bg-purple-container text-on-purple-container font-label text-label-sm">H = HOLIDAY</span>
+            <span class="px-2.5 py-0.5 rounded-full bg-info-container text-on-info-container font-label text-label-sm">CO = COMP OFF</span>
+          </div>
+        </div>
+
+        <!-- Post-Generation Engine Summary Bar -->
+        <section id="engine-summary" aria-label="Roster Generation Summary" class="grid grid-cols-6 gap-gutter-md bg-surface-container-low border border-outline-variant rounded-md p-gutter-lg">
+          <div class="flex flex-col">
+            <span class="font-label text-label-sm text-on-surface-variant">Scheduled Shifts</span>
+            <span id="sum-shifts" class="font-headline text-headline-md text-on-surface tabular-nums">742</span>
+          </div>
+          <div class="flex flex-col">
+            <span class="font-label text-label-sm text-on-surface-variant">Weekly Offs</span>
+            <span id="sum-wo" class="font-headline text-headline-md text-on-surface tabular-nums">128</span>
+          </div>
+          <div class="flex flex-col">
+            <span class="font-label text-label-sm text-on-surface-variant">Approved Leaves</span>
+            <span id="sum-leaves" class="font-headline text-headline-md text-error tabular-nums">14</span>
+          </div>
+          <div class="flex flex-col">
+            <span class="font-label text-label-sm text-on-surface-variant">Fully Covered</span>
+            <span id="sum-covered" class="font-headline text-headline-md text-success tabular-nums">16 / 18</span>
+          </div>
+          <div class="flex flex-col">
+            <span class="font-label text-label-sm text-on-surface-variant">Understaffed</span>
+            <span id="sum-under" class="font-headline text-headline-md text-warning tabular-nums">2</span>
+          </div>
+          <div class="flex flex-col">
+            <span class="font-label text-label-sm text-on-surface-variant">Conflicts Flagged</span>
+            <span id="sum-conflicts" class="font-headline text-headline-md text-error tabular-nums">3</span>
+          </div>
+        </section>
+
+        <!-- Filter Toolbar -->
+        <section aria-label="Roster Filters" class="flex flex-wrap items-center gap-gutter-md">
+          <select id="filter-pod" aria-label="Filter by Pod" class="px-gutter-md py-gutter-xs rounded border border-outline-variant bg-surface font-body text-body-md text-on-surface focus:border-primary focus:ring-1 focus:ring-primary">
+            <option value="ALL">All Pods (5)</option>
+            <option value="Pod Alpha">Pod Alpha</option>
+            <option value="Pod Bravo">Pod Bravo</option>
+            <option value="Pod Charlie">Pod Charlie</option>
+            <option value="Pod Delta">Pod Delta</option>
+            <option value="Pod Echo">Pod Echo</option>
+          </select>
+
+          <select id="filter-brand" aria-label="Filter by Brand" class="px-gutter-md py-gutter-xs rounded border border-outline-variant bg-surface font-body text-body-md text-on-surface focus:border-primary focus:ring-1 focus:ring-primary">
+            <option value="ALL">All Brands (10)</option>
+            <option value="GlowCraft D2C">GlowCraft D2C (Single)</option>
+            <option value="AuraFit Athleisure">AuraFit Athleisure (Multi)</option>
+            <option value="VelvetSkin Organics">VelvetSkin Organics (Single)</option>
+            <option value="PureBite Nutrition">PureBite Nutrition (Multi)</option>
+            <option value="NestCraft Home">NestCraft Home (Single)</option>
+            <option value="UrbanBrew Coffee">UrbanBrew Coffee (Single)</option>
+            <option value="Kinetix Gear">Kinetix Gear (Single)</option>
+            <option value="LumaPet Care">LumaPet Care (Single)</option>
+            <option value="Verve Eyewear">Verve Eyewear (Single)</option>
+            <option value="VoltEdge Audio">VoltEdge Audio (Single)</option>
+          </select>
+
+          <select id="filter-process" aria-label="Filter by Process" class="px-gutter-md py-gutter-xs rounded border border-outline-variant bg-surface font-body text-body-md text-on-surface focus:border-primary focus:ring-1 focus:ring-primary">
+            <option value="ALL">All Processes (5)</option>
+            <option value="CS">Customer Support (CS)</option>
+            <option value="ACC">Abandoned Cart (ACC)</option>
+            <option value="NDR">Non-Delivery (NDR)</option>
+            <option value="Retention">Retention</option>
+            <option value="Order Mgmt">Order Management</option>
+          </select>
+
+          <span id="visible-count" class="ml-auto font-label text-label-md text-on-surface-variant tabular-nums">Showing 32 of 32 employees</span>
+        </section>
+
+        <!-- Horizontal Scrolling Calendar Matrix -->
+        <section class="border border-outline-variant rounded-md bg-surface overflow-hidden">
+          <div class="overflow-x-auto">
+            <table class="w-full border-collapse text-left">
+              <thead id="roster-thead" class="bg-surface-container-low border-b border-outline-variant">
+                <!-- Populated by JS for 31 days -->
+              </thead>
+              <tbody id="roster-tbody" class="divide-y divide-outline-variant">
+                <!-- Populated by Smart Roster Engine JS -->
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- Conflict Alert Strip -->
+        <section id="conflict-banner" class="bg-error-container border border-outline-variant rounded-md p-gutter-lg flex items-center justify-between gap-gutter-md">
+          <div class="flex items-center gap-gutter-md">
+            <span class="material-symbols-outlined text-[20px] text-error">warning</span>
+            <div>
+              <p class="font-title text-title-md text-on-error-container">3 Coverage Conflicts Detected in Current Roster</p>
+              <p id="conflict-detail-text" class="font-body text-body-md text-on-error-container">GlowCraft D2C (Single-Resource: Aarav Mehta) has an uncovered gap on Dec 24–26 due to approved leave. Suggested backup: Diya Kapoor (Pod Alpha).</p>
+            </div>
+          </div>
+          <button id="auto-assign-backup-btn" type="button" class="shrink-0 px-gutter-md py-gutter-sm rounded bg-error text-on-error font-label text-label-md hover:opacity-90 transition-opacity cursor-pointer">
+            Assign Suggested Backup
+          </button>
+        </section>
+
+      </main>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      // Sidebar toggle
+      const sidebar = document.getElementById('app-sidebar');
+      const toggle = document.getElementById('sidebar-toggle');
+      const labels = document.querySelectorAll('.sidebar-label');
+      let collapsed = false;
+      if (toggle && sidebar) {
+        toggle.addEventListener('click', function () {
+          collapsed = !collapsed;
+          sidebar.classList.toggle('sidebar-expanded', !collapsed);
+          sidebar.classList.toggle('sidebar-collapsed', collapsed);
+          labels.forEach(function (el) { el.hidden = collapsed; });
+        });
+      }
+
+      // 32 Realistic Employees across 5 Pods, 10 Brands (8 Single-Resource, 2 Multi-Resource), 5 Processes
+      const EMPLOYEES = [
+        { id: 'DS-1001', name: 'Aarav Mehta', pod: 'Pod Alpha', brand: 'GlowCraft D2C', process: 'CS, NDR', prefOff: 0, leaves: [24, 25, 26], model: '365' },
+        { id: 'DS-1002', name: 'Diya Kapoor', pod: 'Pod Alpha', brand: 'VelvetSkin Organics', process: 'CS, ACC', prefOff: 0, leaves: [], model: 'DAILY_EX_HOL' },
+        { id: 'DS-1003', name: 'Riya Sen', pod: 'Pod Alpha', brand: 'VelvetSkin Organics', process: 'Retention', prefOff: 3, leaves: [], model: 'DAILY_EX_HOL' },
+        { id: 'DS-1004', name: 'Vikram Joshi', pod: 'Pod Alpha', brand: 'GlowCraft D2C', process: 'Order Mgmt', prefOff: 2, leaves: [], model: '365' },
+        { id: 'DS-1005', name: 'Ananya Iyer', pod: 'Pod Alpha', brand: 'VelvetSkin Organics', process: 'NDR', prefOff: 5, leaves: [11], model: 'DAILY_EX_HOL' },
+        { id: 'DS-1006', name: 'Karan Bedi', pod: 'Pod Alpha', brand: 'GlowCraft D2C', process: 'ACC', prefOff: 4, leaves: [], model: '365' },
+        { id: 'DS-1007', name: 'Meera Nair', pod: 'Pod Alpha', brand: 'VelvetSkin Organics', process: 'Order Mgmt', prefOff: 1, leaves: [], model: 'DAILY_EX_HOL' },
+        { id: 'DS-1008', name: 'Siddharth Rao', pod: 'Pod Alpha', brand: 'GlowCraft D2C', process: 'Retention', prefOff: 6, leaves: [], model: '365' },
+
+        { id: 'DS-1009', name: 'Sneha Nair', pod: 'Pod Bravo', brand: 'AuraFit Athleisure', process: 'CS, ACC', prefOff: 0, leaves: [26, 27], model: '365' },
+        { id: 'DS-1010', name: 'Arjun Kulkarni', pod: 'Pod Bravo', brand: 'AuraFit Athleisure', process: 'CS, NDR', prefOff: 2, leaves: [], model: '365' },
+        { id: 'DS-1011', name: 'Pooja Deshmukh', pod: 'Pod Bravo', brand: 'AuraFit Athleisure', process: 'Retention, Order Mgmt', prefOff: 4, leaves: [], model: '365' },
+        { id: 'DS-1012', name: 'Nikhil Bansal', pod: 'Pod Bravo', brand: 'Kinetix Gear', process: 'CS, NDR, ACC', prefOff: 0, leaves: [], model: 'MON_SAT_EX_HOL' },
+        { id: 'DS-1013', name: 'Tanvi Saxena', pod: 'Pod Bravo', brand: 'Kinetix Gear', process: 'Order Mgmt', prefOff: 0, leaves: [18], model: 'MON_SAT_EX_HOL' },
+        { id: 'DS-1014', name: 'Devansh Shah', pod: 'Pod Bravo', brand: 'AuraFit Athleisure', process: 'NDR', prefOff: 1, leaves: [], model: '365' },
+        { id: 'DS-1015', name: 'Ishita Roy', pod: 'Pod Bravo', brand: 'Kinetix Gear', process: 'Retention', prefOff: 0, leaves: [], model: 'MON_SAT_EX_HOL' },
+
+        { id: 'DS-1016', name: 'Pranav Menon', pod: 'Pod Charlie', brand: 'PureBite Nutrition', process: 'CS, Retention', prefOff: 3, leaves: [], model: '365' },
+        { id: 'DS-1017', name: 'Kavya Hegde', pod: 'Pod Charlie', brand: 'PureBite Nutrition', process: 'ACC, NDR', prefOff: 5, leaves: [12], model: '365' },
+        { id: 'DS-1018', name: 'Aditya Tiwari', pod: 'Pod Charlie', brand: 'PureBite Nutrition', process: 'Order Mgmt', prefOff: 1, leaves: [], model: '365' },
+        { id: 'DS-1019', name: 'Neha Chawla', pod: 'Pod Charlie', brand: 'UrbanBrew Coffee', process: 'CS, ACC, NDR', prefOff: 0, leaves: [], model: 'DAILY_EX_HOL' },
+        { id: 'DS-1020', name: 'Harsh Vardhan', pod: 'Pod Charlie', brand: 'UrbanBrew Coffee', process: 'Order Mgmt', prefOff: 6, leaves: [], model: 'DAILY_EX_HOL' },
+        { id: 'DS-1021', name: 'Simran Kaur', pod: 'Pod Charlie', brand: 'PureBite Nutrition', process: 'CS', prefOff: 2, leaves: [], model: '365' },
+
+        { id: 'DS-1022', name: 'Kabir Verma', pod: 'Pod Delta', brand: 'NestCraft Home', process: 'CS, NDR, Order Mgmt', prefOff: 0, leaves: [28], model: 'MON_SAT_EX_HOL' },
+        { id: 'DS-1023', name: 'Shreya Ghosh', pod: 'Pod Delta', brand: 'LumaPet Care', process: 'CS, ACC, Retention', prefOff: 0, leaves: [], model: 'DAILY_EX_HOL' },
+        { id: 'DS-1024', name: 'Manish Pandey', pod: 'Pod Delta', brand: 'NestCraft Home', process: 'ACC', prefOff: 0, leaves: [], model: 'MON_SAT_EX_HOL' },
+        { id: 'DS-1025', name: 'Ritika Jain', pod: 'Pod Delta', brand: 'LumaPet Care', process: 'Order Mgmt', prefOff: 4, leaves: [5], model: 'DAILY_EX_HOL' },
+        { id: 'DS-1026', name: 'Varun Chopra', pod: 'Pod Delta', brand: 'NestCraft Home', process: 'Retention', prefOff: 0, leaves: [], model: 'MON_SAT_EX_HOL' },
+        { id: 'DS-1027', name: 'Sanya Mirza', pod: 'Pod Delta', brand: 'LumaPet Care', process: 'NDR', prefOff: 2, leaves: [], model: 'DAILY_EX_HOL' },
+
+        { id: 'DS-1028', name: 'Omkar Kulkarni', pod: 'Pod Echo', brand: 'VoltEdge Audio', process: 'CS, NDR, ACC', prefOff: 0, leaves: [], model: '365' },
+        { id: 'DS-1029', name: 'Tara Krishnan', pod: 'Pod Echo', brand: 'Verve Eyewear', process: 'CS, Retention, Order Mgmt', prefOff: 0, leaves: [], model: 'MON_SAT_EX_HOL' },
+        { id: 'DS-1030', name: 'Yashwant Singh', pod: 'Pod Echo', brand: 'VoltEdge Audio', process: 'Order Mgmt', prefOff: 3, leaves: [19], model: '365' },
+        { id: 'DS-1031', name: 'Nandini Bose', pod: 'Pod Echo', brand: 'Verve Eyewear', process: 'ACC', prefOff: 0, leaves: [], model: 'MON_SAT_EX_HOL' },
+        { id: 'DS-1032', name: 'Kunal Deshpande', pod: 'Pod Echo', brand: 'VoltEdge Audio', process: 'Retention', prefOff: 5, leaves: [], model: '365' }
+      ];
+
+      const HOLIDAYS_DEC = [25]; // Dec 25 Christmas
+      const DAYS_IN_MONTH = 31; // Dec 2026: Dec 1 is Tuesday (dayOfWeek 2)
+      const DAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+      const STATUS_CYCLE = ['W', 'WO', 'L', 'H', 'CO'];
+
+      let rosterMatrix = {}; // empId -> array[31] of status codes
+
+      function getDayOfWeek(day) {
+        // Dec 1, 2026 is Tuesday (2)
+        return (2 + (day - 1)) % 7;
+      }
+
+      // Smart Roster Generation Engine
+      function generateSmartRoster() {
+        let totalShifts = 0, totalWO = 0, totalLeaves = 0;
+
+        EMPLOYEES.forEach(function (emp) {
+          const row = [];
+          for (let d = 1; d <= DAYS_IN_MONTH; d++) {
+            const dow = getDayOfWeek(d);
+            const isHoliday = HOLIDAYS_DEC.indexOf(d) !== -1;
+
+            // Rule 1: Never schedule an employee during approved leave
+            if (emp.leaves.indexOf(d) !== -1) {
+              row.push('L');
+              totalLeaves++;
+              continue;
+            }
+
+            // Rule 2: Respect brand operating calendar & public holidays
+            if (isHoliday && emp.model !== '365') {
+              row.push('H');
+              continue;
+            }
+
+            // Rule 3: Sundays off for MON_SAT_EX_HOL
+            if (dow === 0 && emp.model === 'MON_SAT_EX_HOL') {
+              row.push('WO');
+              totalWO++;
+              continue;
+            }
+
+            // Rule 4: Fair weekly off distribution respecting preference
+            if (dow === emp.prefOff) {
+              row.push('WO');
+              totalWO++;
+              continue;
+            }
+
+            // Rule 5: Comp-off if working on public holiday in 365 model (e.g. Dec 29)
+            if (emp.model === '365' && d === 29 && emp.id === 'DS-1002') {
+              row.push('CO');
+              continue;
+            }
+
+            row.push('W');
+            totalShifts++;
+          }
+          rosterMatrix[emp.id] = row;
+        });
+
+        document.getElementById('sum-shifts').textContent = String(totalShifts);
+        document.getElementById('sum-wo').textContent = String(totalWO);
+        document.getElementById('sum-leaves').textContent = String(totalLeaves);
+      }
+
+      function statusBadgeClass(code) {
+        if (code === 'W') return 'bg-success-container text-on-success-container';
+        if (code === 'WO') return 'bg-surface-container text-on-surface-variant';
+        if (code === 'L') return 'bg-error-container text-on-error-container';
+        if (code === 'H') return 'bg-purple-container text-on-purple-container';
+        return 'bg-info-container text-on-info-container';
+      }
+
+      function renderTable() {
+        const thead = document.getElementById('roster-thead');
+        const tbody = document.getElementById('roster-tbody');
+        const podFilter = document.getElementById('filter-pod').value;
+        const brandFilter = document.getElementById('filter-brand').value;
+        const procFilter = document.getElementById('filter-process').value;
+        const searchQ = document.getElementById('roster-search').value.trim().toLowerCase();
+
+        // Header
+        let headHtml = '<tr>';
+        headHtml += '<th scope="col" class="sticky left-0 z-10 bg-surface-container-low px-gutter-md py-gutter-sm font-label text-label-md text-on-surface-variant border-r border-outline-variant min-w-[230px]">Employee / Brand</th>';
+        for (let d = 1; d <= DAYS_IN_MONTH; d++) {
+          const dow = getDayOfWeek(d);
+          const isSun = dow === 0;
+          const isHol = HOLIDAYS_DEC.indexOf(d) !== -1;
+          headHtml += '<th scope="col" class="px-1.5 py-gutter-sm text-center font-label text-label-sm min-w-[38px] ' + (isHol ? 'bg-purple-container text-on-purple-container' : (isSun ? 'bg-surface-container text-on-surface-variant' : 'text-on-surface-variant')) + '">';
+          headHtml += '<div class="tabular-nums">' + d + '</div>';
+          headHtml += '<div class="font-normal">' + DAY_NAMES[dow].slice(0, 2) + '</div>';
+          headHtml += '</th>';
+        }
+        headHtml += '</tr>';
+        thead.innerHTML = headHtml;
+
+        // Filtered rows
+        const filtered = EMPLOYEES.filter(function (emp) {
+          if (podFilter !== 'ALL' && emp.pod !== podFilter) return false;
+          if (brandFilter !== 'ALL' && emp.brand !== brandFilter) return false;
+          if (procFilter !== 'ALL' && emp.process.indexOf(procFilter) === -1) return false;
+          if (searchQ && emp.name.toLowerCase().indexOf(searchQ) === -1 && emp.id.toLowerCase().indexOf(searchQ) === -1) return false;
+          return true;
+        });
+
+        document.getElementById('visible-count').textContent = 'Showing ' + filtered.length + ' of ' + EMPLOYEES.length + ' employees';
+
+        let bodyHtml = '';
+        filtered.forEach(function (emp) {
+          const row = rosterMatrix[emp.id] || [];
+          bodyHtml += '<tr class="hover:bg-surface-container-low transition-colors duration-state-change">';
+          bodyHtml += '<td class="sticky left-0 z-10 bg-surface px-gutter-md py-gutter-xs border-r border-outline-variant">';
+          bodyHtml += '<div class="font-body text-body-md text-on-surface font-medium">' + emp.name + ' <span class="font-mono text-mono-sm text-outline">' + emp.id + '</span></div>';
+          bodyHtml += '<div class="font-label text-label-sm text-on-surface-variant">' + emp.pod + ' • ' + emp.brand + '</div>';
+          bodyHtml += '</td>';
+
+          for (let i = 0; i < DAYS_IN_MONTH; i++) {
+            const code = row[i] || 'W';
+            const isConflict = emp.id === 'DS-1001' && (i + 1 >= 24 && i + 1 <= 26);
+            bodyHtml += '<td class="p-1 text-center">';
+            bodyHtml += '<button type="button" data-emp="' + emp.id + '" data-day="' + i + '" title="Click to cycle status" class="roster-cell w-7 h-7 rounded-sm font-label text-label-sm tabular-nums cursor-pointer ' + statusBadgeClass(code) + (isConflict ? ' ring-2 ring-error' : '') + '">' + code + '</button>';
+            bodyHtml += '</td>';
+          }
+          bodyHtml += '</tr>';
+        });
+
+        tbody.innerHTML = bodyHtml;
+
+        // Cell manual override
+        document.querySelectorAll('.roster-cell').forEach(function (btn) {
+          btn.addEventListener('click', function () {
+            const empId = btn.getAttribute('data-emp');
+            const dayIdx = parseInt(btn.getAttribute('data-day'), 10);
+            const cur = rosterMatrix[empId][dayIdx];
+            const next = STATUS_CYCLE[(STATUS_CYCLE.indexOf(cur) + 1) % STATUS_CYCLE.length];
+            rosterMatrix[empId][dayIdx] = next;
+            renderTable();
+          });
+        });
+      }
+
+      // Initialize
+      generateSmartRoster();
+      renderTable();
+
+      // Filter listeners
+      ['filter-pod', 'filter-brand', 'filter-process', 'roster-search'].forEach(function (id) {
+        document.getElementById(id).addEventListener('input', renderTable);
+      });
+
+      // Regenerate button
+      document.getElementById('generate-roster-btn').addEventListener('click', function () {
+        generateSmartRoster();
+        renderTable();
+      });
+
+      // Publish toggle
+      document.getElementById('publish-roster-btn').addEventListener('click', function () {
+        const pill = document.getElementById('roster-status-pill');
+        pill.textContent = 'PUBLISHED v3';
+        pill.className = 'inline-flex items-center px-2.5 py-0.5 rounded-full bg-success-container text-on-success-container font-label text-label-sm';
+      });
+
+      // Assign Suggested Backup demo
+      document.getElementById('auto-assign-backup-btn').addEventListener('click', function () {
+        // Assign Diya Kapoor (DS-1002) as backup for Dec 24-26
+        rosterMatrix['DS-1002'][23] = 'W';
+        rosterMatrix['DS-1002'][24] = 'W';
+        rosterMatrix['DS-1002'][25] = 'W';
+        document.getElementById('sum-conflicts').textContent = '1';
+        document.getElementById('sum-under').textContent = '0';
+        document.getElementById('sum-covered').textContent = '18 / 18';
+        document.getElementById('sidebar-conflict-count').textContent = '1';
+        document.getElementById('conflict-detail-text').textContent = 'Backup assigned: Diya Kapoor (Pod Alpha) now covers GlowCraft D2C on Dec 24–26. Coverage revalidated.';
+        renderTable();
+      });
+
+      // CSV Export
+      document.getElementById('export-csv-btn').addEventListener('click', function () {
+        let csv = 'Employee ID,Name,Pod,Brand,Processes,' + Array.from({ length: 31 }, function (_, i) { return 'Dec ' + (i + 1); }).join(',') + '\n';
+        EMPLOYEES.forEach(function (emp) {
+          csv += [emp.id, emp.name, emp.pod, emp.brand, '"' + emp.process + '"'].concat(rosterMatrix[emp.id]).join(',') + '\n';
+        });
+        const blob = new Blob([csv], { type: 'text/csv' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'datastraw-roster-2026-12.csv';
+        a.click();
+        URL.revokeObjectURL(url);
+      });
+    })();
+  </script>
+
+
+</body></html>

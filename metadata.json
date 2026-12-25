@@ -1,0 +1,6 @@
+{
+  "name": "Datastraw Ops Roster",
+  "description": "Operations staffing dashboard and smart monthly roster engine for multi-pod D2C teams, brands, leaves, and conflict resolution.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
