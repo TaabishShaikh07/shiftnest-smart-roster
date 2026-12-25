@@ -34,8 +34,9 @@ export const LoginView: React.FC<{ message?: string }> = ({ message }) => {
         className="w-full max-w-sm bg-surface border border-outline-variant rounded-md p-gutter-xl flex flex-col gap-gutter-md"
       >
         <div>
-          <h1 className="font-headline text-headline-lg text-on-surface">DataStraw Ops</h1>
-          <p className="font-body text-body-md text-on-surface-variant mt-0.5">Sign in to manage rosters.</p>
+          <h1 className="font-headline text-headline-lg text-on-surface">ShiftNest</h1>
+          <p className="font-label text-label-md text-on-surface-variant">Smart Workforce Management</p>
+          <p className="font-body text-body-md text-on-surface-variant mt-gutter-sm">Sign in to manage rosters.</p>
         </div>
         {notice && (
           <div

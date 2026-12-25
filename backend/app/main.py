@@ -30,7 +30,7 @@ API_PREFIX = "/api"
 def create_app() -> FastAPI:
     docs = not get_settings().production  # no public API docs in production
     app = FastAPI(
-        title="DataStraw Smart Roster API",
+        title="ShiftNest – Smart Workforce Management API",
         version=__version__,
         docs_url=f"{API_PREFIX}/docs" if docs else None,
         openapi_url=f"{API_PREFIX}/openapi.json" if docs else None,

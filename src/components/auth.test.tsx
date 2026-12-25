@@ -40,6 +40,8 @@ describe('sign-in and session UI', () => {
     expect(html).toContain('type="password"');
     expect(html).toContain('current-password');
     expect(text(html)).toContain('Your session ended. Please sign in again.');
+    expect(text(html)).toContain('ShiftNest');
+    expect(text(html)).toContain('Smart Workforce Management');
   });
 
   it('shows the signed-in user and role, with a sign-out button, in the layout', () => {
@@ -53,5 +55,7 @@ describe('sign-in and session UI', () => {
     expect(text(html)).toContain('Priya Shah');
     expect(text(html)).toContain('Roster Planner');
     expect(html).toContain('aria-label="Sign out"');
+    expect(text(html)).toContain('ShiftNest Smart Workforce Management'); // sidebar brand
+    expect(text(html)).not.toMatch(/Datastraw|Ops Roster/);
   });
 });

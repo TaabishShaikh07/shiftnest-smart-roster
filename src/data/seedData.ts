@@ -545,7 +545,7 @@ export const SEED_ACTIVITIES: ActivityLog[] = [
 ];
 
 export const SEED_SETTINGS: WorkspaceSettings = {
-  organizationName: 'Datastraw',
+  organizationName: 'DataStraw',
   managerName: 'Rohan Malhotra',
   managerRole: 'Operations Manager',
   defaultMonth: '2026-12',

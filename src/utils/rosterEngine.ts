@@ -463,7 +463,7 @@ export function exportRosterToCsv(
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = `datastraw-roster-${month}.csv`;
+  a.download = `shiftnest-roster-${month}.csv`;
   document.body.appendChild(a);
   a.click();
   document.body.removeChild(a);

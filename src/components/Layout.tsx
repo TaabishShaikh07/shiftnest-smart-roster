@@ -144,6 +144,7 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
           <button
             type="button"
             onClick={() => handleNav('dashboard')}
+            title={`ShiftNest – Smart Workforce Management (${state.settings.organizationName})`}
             className="flex items-center gap-gutter-sm overflow-hidden text-left cursor-pointer"
           >
             <div className="w-8 h-8 rounded bg-primary-container flex items-center justify-center shrink-0">
@@ -151,10 +152,8 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
             </div>
             {(!collapsed || mobileOpen) && (
               <div className="flex flex-col whitespace-nowrap">
-                <span className="font-title text-title-md text-on-sidebar leading-tight">
-                  {state.settings.organizationName}
-                </span>
-                <span className="font-label text-label-sm text-sidebar-muted">Ops Roster</span>
+                <span className="font-title text-title-md text-on-sidebar leading-tight">ShiftNest</span>
+                <span className="font-label text-label-sm text-sidebar-muted">Smart Workforce Management</span>
               </div>
             )}
           </button>
