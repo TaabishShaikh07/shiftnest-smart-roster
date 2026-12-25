@@ -8,7 +8,7 @@ import {
   type RawData,
 } from '../api/mappers';
 import * as ops from '../api/operations';
-import type { ApiCompOff, ApiDashboardSummary, ApiRoster } from '../api/types';
+import type { ApiCompOff, ApiDashboardSummary, ApiRoster, ApiRosterCoverage } from '../api/types';
 import { MONTH_LIST, MONTHS, SEED_RULES, SEED_SETTINGS } from '../data/seedData';
 import {
   ActivityLog,
@@ -26,8 +26,10 @@ import {
 } from '../types/roster';
 import { dateInMonth, todayIso } from '../utils/dates';
 import {
+  brandCoverageFromServer,
   computeBrandCoverage,
   computeRosterSummary,
+  notGeneratedCoverage,
   computeWeeklyTrend,
   exportRosterToCsv,
   STATUS_CYCLE,
@@ -142,6 +144,8 @@ interface OpsContextValue {
   unresolvedConflicts: ConflictItem[];
   summary: ReturnType<typeof computeRosterSummary>;
   brandCoverage: ReturnType<typeof computeBrandCoverage>;
+  /** Saved coverage of the active month's roster (null without one, or from an older API). */
+  activeCoverage: ApiRosterCoverage[] | null;
   weeklyTrend: ReturnType<typeof computeWeeklyTrend>;
 
   // Actions (local roster workspace)
@@ -341,22 +345,45 @@ export const OpsProvider: React.FC<OpsProviderProps> = ({ children, client = api
 
   const unresolvedConflicts = useMemo(() => conflicts.filter((c) => !c.resolved), [conflicts]);
 
-  const summary = useMemo(
-    () => computeRosterSummary(activeRoster.matrix, state.employees, state.brands, conflicts),
-    [activeRoster.matrix, state.employees, state.brands, conflicts],
-  );
+  const activeCoverage = activeServerRoster?.coverage ?? null;
 
-  const brandCoverage = useMemo(
+  // Saved backend coverage when the month has a roster; "not generated" when it
+  // has none; the browser estimate only for a roster from an API without coverage.
+  const brandCoverage = useMemo(() => {
+    if (activeCoverage) return brandCoverageFromServer(activeCoverage, state.brands, state.employees);
+    if (!activeServerRoster && activeRoster.generated === false) {
+      return notGeneratedCoverage(state.brands, state.employees);
+    }
+    return computeBrandCoverage(
+      state.activeMonth,
+      state.brands,
+      state.employees,
+      activeRoster.matrix,
+      state.holidays,
+      state.backupAssignments,
+    );
+  }, [
+    activeCoverage,
+    activeServerRoster,
+    activeRoster.generated,
+    state.activeMonth,
+    state.brands,
+    state.employees,
+    activeRoster.matrix,
+    state.holidays,
+    state.backupAssignments,
+  ]);
+
+  const summary = useMemo(
     () =>
-      computeBrandCoverage(
-        state.activeMonth,
-        state.brands,
-        state.employees,
+      computeRosterSummary(
         activeRoster.matrix,
-        state.holidays,
-        state.backupAssignments,
+        state.employees,
+        state.brands,
+        conflicts,
+        activeCoverage ? brandCoverage : undefined,
       ),
-    [state.activeMonth, state.brands, state.employees, activeRoster.matrix, state.holidays, state.backupAssignments],
+    [activeRoster.matrix, state.employees, state.brands, conflicts, activeCoverage, brandCoverage],
   );
 
   const weeklyTrend = useMemo(
@@ -780,6 +807,7 @@ export const OpsProvider: React.FC<OpsProviderProps> = ({ children, client = api
         unresolvedConflicts,
         summary,
         brandCoverage,
+        activeCoverage,
         weeklyTrend,
         setActiveMonth,
         regenerateRoster,

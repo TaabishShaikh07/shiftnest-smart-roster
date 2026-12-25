@@ -888,12 +888,16 @@ export const ReportsView: React.FC = () => {
                 <tr key={r.brand.id} className="hover:bg-surface-container-low">
                   <td className="px-gutter-lg py-gutter-md font-body text-body-md text-on-surface font-medium">{r.brand.name}</td>
                   <td className="px-gutter-lg py-gutter-md font-mono text-mono-sm text-on-surface-variant tabular-nums">{r.brand.slaTarget === null ? '—' : `${r.brand.slaTarget}%`}</td>
-                  <td className="px-gutter-lg py-gutter-md font-mono text-mono-sm text-on-surface tabular-nums">{r.coveragePct}%</td>
-                  <td className="px-gutter-lg py-gutter-md font-mono text-mono-sm text-on-surface tabular-nums">{r.gapDays}</td>
+                  <td className="px-gutter-lg py-gutter-md font-mono text-mono-sm text-on-surface tabular-nums">
+                    {r.source === 'not-generated' ? 'Not generated' : r.operatingDays === 0 ? '—' : `${r.coveragePct}%`}
+                  </td>
+                  <td className="px-gutter-lg py-gutter-md font-mono text-mono-sm text-on-surface tabular-nums">
+                    {r.operatingDays === 0 ? '—' : r.gapDays}
+                  </td>
                   <td className="px-gutter-lg py-gutter-md">
                     <span
                       className={`inline-flex px-2.5 py-0.5 rounded-full font-label text-label-sm ${
-                        r.brand.slaTarget === null
+                        r.brand.slaTarget === null || r.operatingDays === 0
                           ? 'bg-surface-container text-on-surface-variant'
                           : r.coveragePct >= r.brand.slaTarget
                           ? 'bg-success-container text-on-success-container'
@@ -902,6 +906,8 @@ export const ReportsView: React.FC = () => {
                     >
                       {r.brand.slaTarget === null
                         ? 'No SLA set'
+                        : r.operatingDays === 0
+                        ? '—'
                         : r.coveragePct >= r.brand.slaTarget
                         ? 'SLA Met'
                         : 'Below SLA'}

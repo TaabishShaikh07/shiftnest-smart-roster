@@ -53,6 +53,8 @@ export interface Employee {
   primaryBrands?: string[];
   /** PRIMARY processes per brand name, e.g. { 'ChargeUp Mobility': ['CS', 'NDR'] }. */
   primaryProcessesByBrand?: Record<string, ProcessCode[]>;
+  /** Brand-process ids (database) this person is a PRIMARY on. */
+  primaryBrandProcessIds?: number[];
 }
 
 export interface Brand {
@@ -66,6 +68,8 @@ export interface Brand {
   slaTarget: number | null; // percentage; not stored in the database yet
   minDailyStaff: number;
   category: string;
+  /** Database ids of this brand's brand processes (to read saved roster coverage). */
+  brandProcessIds?: number[];
 }
 
 export interface Pod {

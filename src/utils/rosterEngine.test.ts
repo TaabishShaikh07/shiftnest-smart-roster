@@ -1,9 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { buildMultiBrandFixture } from '../api/fixtures';
 import { buildDirectory } from '../api/mappers';
+import type { ApiRosterCoverage } from '../api/types';
 import type { ConflictItem, Employee, ShiftCode } from '../types/roster';
 import {
+  brandCoverageFromServer,
   brandPrimaries,
+  leaveCoverageStatus,
+  notGeneratedCoverage,
   computeBrandCoverage,
   computeRosterSummary,
   primaryBrandsForProcess,
@@ -106,5 +110,84 @@ describe('understaffed brand count', () => {
   it('still counts older conflicts that have no gap flag', () => {
     const s = summarize([conflict({ isGap: undefined, brand: undefined, brandName: 'Zen Leaf Teas' })]);
     expect(s.understaffedBrands).toBe(1);
+  });
+});
+
+describe('brand coverage from saved backend coverage', () => {
+  const brandOf = (name: string) => dir.brands.find((b) => b.name === name)!;
+  const ids = (name: string) => brandOf(name).brandProcessIds!;
+  /** Coverage for a 4-day month: every process needs 1 and has its primary, unless overridden. */
+  const full = (bp: number, over: Partial<ApiRosterCoverage> = {}): ApiRosterCoverage => ({
+    brand_process_id: bp, required: [1, 1, 1, 1], primary: [1, 1, 1, 1], backup: [0, 0, 0, 0], ...over,
+  });
+  const allFull = () => dir.brands.flatMap((b) => b.brandProcessIds!.map((bp) => full(bp)));
+  const rowFor = (cov: ApiRosterCoverage[], name: string) =>
+    brandCoverageFromServer(cov, dir.brands, dir.employees).find((r) => r.brand.name === name)!;
+
+  it('counts a day covered by a backup as covered, and counts backup days', () => {
+    const [cs, ndr] = ids('ChargeUp Mobility');
+    const cov = allFull().map((c) =>
+      c.brand_process_id === cs ? full(cs, { primary: [1, 0, 1, 1], backup: [0, 1, 0, 0] }) :
+      c.brand_process_id === ndr ? full(ndr, { primary: [1, 0, 1, 1], backup: [0, 1, 0, 0] }) : c);
+    expect(rowFor(cov, 'ChargeUp Mobility')).toMatchObject({
+      coveragePct: 100, gapDays: 0, operatingDays: 4, coveredDays: 4, backupDays: 1, staffCount: 1, source: 'saved',
+    });
+  });
+
+  it('one short process makes the whole brand day a gap', () => {
+    const [cs] = ids('Zen Leaf Teas');
+    const cov = allFull().map((c) => (c.brand_process_id === cs ? full(cs, { primary: [1, 1, 0, 1] }) : c));
+    expect(rowFor(cov, 'Zen Leaf Teas')).toMatchObject({ gapDays: 1, coveredDays: 3, coveragePct: 75, status: 'Warning' });
+  });
+
+  it('a day is operating when any of the brand\'s processes needs staff (mixed calendars)', () => {
+    const [cs, ret] = ids('VelvetSkin Organics'); // CS daily, RET Mon-Sat: day 3 is a "Sunday" for RET
+    const cov = allFull().map((c) =>
+      c.brand_process_id === ret ? full(ret, { required: [1, 1, 0, 1], primary: [1, 1, 0, 1] }) :
+      c.brand_process_id === cs ? full(cs) : c);
+    expect(rowFor(cov, 'VelvetSkin Organics')).toMatchObject({ operatingDays: 4, coveredDays: 4 });
+  });
+
+  it('a brand with no saved coverage has no operating days (shown as a dash, not 100%)', () => {
+    const cov = allFull().filter((c) => !ids('Petal & Pine').includes(c.brand_process_id));
+    expect(rowFor(cov, 'Petal & Pine')).toMatchObject({ operatingDays: 0, gapDays: 0 });
+  });
+
+  it('a month without a saved roster is "not generated", never 0% or 100% covered', () => {
+    const rows = notGeneratedCoverage(dir.brands, dir.employees);
+    expect(rows.every((r) => r.source === 'not-generated' && r.operatingDays === 0)).toBe(true);
+    expect(rows.find((r) => r.brand.name === 'ChargeUp Mobility')!.staffCount).toBe(1);
+  });
+
+  it('an acknowledged gap still counts as understaffed when saved coverage is used', () => {
+    const [cs] = ids('ChargeUp Mobility');
+    const cov = allFull().map((c) => (c.brand_process_id === cs ? full(cs, { primary: [1, 0, 1, 1] }) : c));
+    const rows = brandCoverageFromServer(cov, dir.brands, dir.employees);
+    // No open conflicts (the issue was acknowledged), but the day is still short.
+    expect(computeRosterSummary({}, dir.employees, dir.brands, [], rows)).toMatchObject({ understaffedBrands: 1, coveredBrands: 9 });
+    expect(computeRosterSummary({}, dir.employees, dir.brands, []).understaffedBrands).toBe(0); // old rule
+  });
+});
+
+describe('leave impact from saved coverage', () => {
+  const owner = dir.employees.find((e) => e.id === 'DS-1032')!; // PixelPort (3) + ChargeUp (2)
+  const cov = (bp: number, primary: number[], backup: number[], required = [1, 1, 1]): ApiRosterCoverage =>
+    ({ brand_process_id: bp, required, primary, backup });
+  const mine = owner.primaryBrandProcessIds!;
+
+  it('reports a gap, backup cover, team cover, or unknown without saved data', () => {
+    const covered = mine.map((bp) => cov(bp, [1, 1, 1], [0, 0, 0]));
+    expect(leaveCoverageStatus(covered, owner, [2])).toBe('covered');
+    const backup = mine.map((bp) => cov(bp, [1, 0, 1], [0, 1, 0]));
+    expect(leaveCoverageStatus(backup, owner, [2])).toBe('backup');
+    const gap = mine.map((bp, i) => (i === 0 ? cov(bp, [1, 0, 1], [0, 0, 0]) : cov(bp, [1, 0, 1], [0, 1, 0])));
+    expect(leaveCoverageStatus(gap, owner, [2])).toBe('gap');
+    expect(leaveCoverageStatus(gap, owner, [1, 3])).toBe('covered'); // other days are fine
+    expect(leaveCoverageStatus(null, owner, [2])).toBe('unknown');
+  });
+
+  it('ignores closed days', () => {
+    const closed = mine.map((bp) => cov(bp, [0, 0, 0], [0, 0, 0], [0, 0, 0]));
+    expect(leaveCoverageStatus(closed, owner, [1, 2, 3])).toBe('covered');
   });
 });

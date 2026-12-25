@@ -1,4 +1,5 @@
 import { DAY_NAMES, MONTHS } from '../data/seedData';
+import type { ApiRosterCoverage } from '../api/types';
 import {
   Brand,
   ConflictItem,
@@ -150,7 +151,9 @@ export function computeRosterSummary(
   matrix: Record<string, ShiftCode[]>,
   employees: Employee[],
   brands: Brand[],
-  conflicts: ConflictItem[]
+  conflicts: ConflictItem[],
+  /** Rows built from a saved roster's coverage: when given, they decide understaffing. */
+  savedCoverage?: BrandCoverageRow[]
 ): RosterSummary {
   let totalShifts = 0;
   let totalWO = 0;
@@ -174,7 +177,11 @@ export function computeRosterSummary(
   // still conflicts, but not understaffing.
   const activeGaps = conflicts.filter((c) => !c.resolved && c.isGap !== false);
   const impactedBrandNames = new Set(activeGaps.map((c) => c.brand || c.brandName));
-  const understaffedBrands = impactedBrandNames.size;
+  // With saved coverage, a brand is understaffed when any of its days is short,
+  // whether or not the gap issue was acknowledged.
+  const understaffedBrands = savedCoverage
+    ? savedCoverage.filter((r) => r.gapDays > 0).length
+    : impactedBrandNames.size;
   const coveredBrands = Math.max(0, brands.length - understaffedBrands);
 
   return {
@@ -333,6 +340,94 @@ export interface BrandCoverageRow {
   operatingDays: number;
   coveredDays: number;
   status: 'Optimal' | 'Warning' | 'Gap';
+  /** Operating days on which a backup covered one of the brand's processes (saved coverage only). */
+  backupDays?: number;
+  /** 'saved': from the backend's saved roster coverage; 'estimate': browser estimate; 'not-generated': no roster. */
+  source?: 'saved' | 'estimate' | 'not-generated';
+}
+
+const coverageStatus = (gapDays: number): BrandCoverageRow['status'] =>
+  gapDays === 0 ? 'Optimal' : gapDays <= 1 ? 'Warning' : 'Gap';
+
+/**
+ * Brand coverage from a saved roster's coverage (GET /api/rosters/...).
+ * An operating day is one where any of the brand's processes needs staff; it
+ * is covered when every such process has primary + backup >= required.
+ * Same rule as the backend validator, so it never disagrees with it.
+ */
+export function brandCoverageFromServer(
+  coverage: ApiRosterCoverage[],
+  brands: Brand[],
+  employees: Employee[]
+): BrandCoverageRow[] {
+  const byBp = new Map(coverage.map((c) => [c.brand_process_id, c]));
+  return brands.map((brand) => {
+    const entries = (brand.brandProcessIds ?? [])
+      .map((id) => byBp.get(id))
+      .filter((c): c is ApiRosterCoverage => !!c);
+    const days = Math.max(0, ...entries.map((c) => c.required.length));
+    let operatingDays = 0;
+    let coveredDays = 0;
+    let backupDays = 0;
+    for (let i = 0; i < days; i++) {
+      const open = entries.filter((c) => c.required[i] > 0);
+      if (!open.length) continue;
+      operatingDays++;
+      if (open.every((c) => c.primary[i] + c.backup[i] >= c.required[i])) coveredDays++;
+      if (open.some((c) => c.backup[i] > 0)) backupDays++;
+    }
+    const gapDays = operatingDays - coveredDays;
+    return {
+      brand,
+      staffCount: brandPrimaries(brand.name, employees).length,
+      coveragePct: operatingDays > 0 ? Math.round((coveredDays / operatingDays) * 1000) / 10 : 100,
+      gapDays,
+      operatingDays,
+      coveredDays,
+      status: coverageStatus(gapDays),
+      backupDays,
+      source: 'saved',
+    };
+  });
+}
+
+/** Rows for a month that has no saved roster: nothing is covered or estimated. */
+export function notGeneratedCoverage(brands: Brand[], employees: Employee[]): BrandCoverageRow[] {
+  return brands.map((brand) => ({
+    brand,
+    staffCount: brandPrimaries(brand.name, employees).length,
+    coveragePct: 0,
+    gapDays: 0,
+    operatingDays: 0,
+    coveredDays: 0,
+    status: 'Optimal',
+    backupDays: 0,
+    source: 'not-generated',
+  }));
+}
+
+/**
+ * What a person's leave does to the processes they are PRIMARY on, from saved
+ * coverage: 'gap' if any of them is short on a leave day, 'backup' if a backup
+ * covers, 'covered' if the team covers, 'unknown' without saved data.
+ */
+export function leaveCoverageStatus(
+  coverage: ApiRosterCoverage[] | null | undefined,
+  emp: Employee | undefined,
+  days: number[]
+): 'gap' | 'backup' | 'covered' | 'unknown' {
+  if (!coverage || !emp?.primaryBrandProcessIds) return 'unknown';
+  const mine = coverage.filter((c) => emp.primaryBrandProcessIds!.includes(c.brand_process_id));
+  let backup = false;
+  for (const d of days) {
+    for (const c of mine) {
+      const i = d - 1;
+      if (!(c.required[i] > 0)) continue;
+      if (c.primary[i] + c.backup[i] < c.required[i]) return 'gap';
+      if (c.backup[i] > 0) backup = true;
+    }
+  }
+  return backup ? 'backup' : 'covered';
 }
 
 export function computeBrandCoverage(
@@ -378,9 +473,6 @@ export function computeBrandCoverage(
     const coveragePct =
       operatingDays > 0 ? Math.round((coveredDays / operatingDays) * 1000) / 10 : 100;
 
-    const status: BrandCoverageRow['status'] =
-      gapDays === 0 ? 'Optimal' : gapDays <= 1 ? 'Warning' : 'Gap';
-
     return {
       brand,
       staffCount,
@@ -388,7 +480,8 @@ export function computeBrandCoverage(
       gapDays,
       operatingDays,
       coveredDays,
-      status,
+      status: coverageStatus(gapDays),
+      source: 'estimate' as const,
     };
   });
 }

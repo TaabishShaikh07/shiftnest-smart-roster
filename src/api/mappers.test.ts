@@ -39,6 +39,13 @@ describe('buildDirectory with employees who own two brands', () => {
     });
   });
 
+  it('keeps brand-process ids for reading saved roster coverage', () => {
+    // ChargeUp is brand 29 in the fixture: brand processes 290 (CS) and 291 (NDR).
+    expect(dir.brands.find((b) => b.name === 'ChargeUp Mobility')!.brandProcessIds).toEqual([290, 291]);
+    expect(emp('DS-1032').primaryBrandProcessIds).toEqual([280, 281, 282, 290, 291]);
+    expect(emp('DS-1034').primaryBrandProcessIds).toEqual([]); // backup only
+  });
+
   it('does not treat backup assignments as ownership', () => {
     expect(emp('DS-1034')).toMatchObject({ brand: 'ChargeUp Mobility', isPrimaryOwner: false, primaryBrands: [] });
   });

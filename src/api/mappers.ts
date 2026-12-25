@@ -305,6 +305,10 @@ export function toEmployee(
     backupForBrand: backup?.name,
     primaryBrands,
     primaryProcessesByBrand,
+    primaryBrandProcessIds: assignments
+      .filter((a) => a.assignment_role === 'PRIMARY')
+      .map((a) => a.brand_process_id)
+      .sort((a, b) => a - b),
   };
 }
 
@@ -372,6 +376,7 @@ export function buildDirectory(raw: RawData): Directory {
     slaTarget: null,
     minDailyStaff: brandMinDailyStaff(b),
     category: b.category ?? '',
+    brandProcessIds: b.processes.map((p) => p.id),
   }));
 
   const pods: Pod[] = [...raw.pods].sort(byCode).map((p) => ({

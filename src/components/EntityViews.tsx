@@ -501,7 +501,7 @@ export const BrandsView: React.FC = () => {
       </div>
 
       <section className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-gutter-lg items-stretch">
-        {rows.map(({ brand, staffCount, coveragePct, gapDays, status }) => {
+        {rows.map(({ brand, staffCount, coveragePct, gapDays, status, operatingDays, source }) => {
           const owner = state.employees.find((e) => e.id === brand.primaryOwnerId);
           return (
             <article
@@ -554,14 +554,20 @@ export const BrandsView: React.FC = () => {
                 </span>
                 <span
                   className={`inline-flex px-2.5 py-0.5 rounded-full font-label text-label-sm tabular-nums ${
-                    status === 'Gap'
+                    operatingDays === 0
+                      ? 'bg-surface-container text-on-surface-variant'
+                      : status === 'Gap'
                       ? 'bg-error-container text-on-error-container'
                       : status === 'Warning'
                       ? 'bg-warning-container text-on-warning-container'
                       : 'bg-success-container text-on-success-container'
                   }`}
                 >
-                  {coveragePct}% {gapDays > 0 ? `(${gapDays} Gap)` : 'Covered'}
+                  {source === 'not-generated'
+                    ? 'Not generated'
+                    : operatingDays === 0
+                    ? '—'
+                    : `${coveragePct}% ${gapDays > 0 ? `(${gapDays} Gap)` : 'Covered'}`}
                 </span>
               </div>
             </article>

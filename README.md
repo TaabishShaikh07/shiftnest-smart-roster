@@ -16,6 +16,10 @@ what to publish.
   brand-process each person covers each day.
 - **Independent validator.** Re-checks any roster, including manual edits,
   and splits issues into HARD and SOFT.
+- **Saved coverage.** Reports, the Dashboard and the Brands page read the
+  coverage saved with the roster: who covers each brand-process each day,
+  including backups. So they always agree with the validator and the
+  Conflict Center.
 - **Backup suggestions.** Every gap lists eligible trained backups. A gap can
   be filled in one click from the Conflict Center.
 - **Manual edits.** Edited cells are locked and survive regeneration. Each
@@ -309,7 +313,7 @@ After that, I'd do three things:
 | Minimum coverage requirements | COMPLETE | Per brand-process minimum plus weekday/date overrides. Overrides have an API but no screen. The old "Coverage Rules" toggles are browser-only and don't affect the engine. |
 | Hard and soft constraints | COMPLETE | 5 hard and 3 soft issue types. Shift-time overlaps are not checked. |
 | Conflict detection | COMPLETE | Validator runs after generation, after every edit and when a draft loads |
-| Company, pod, brand, process, employee views | PARTIAL | All screens exist and the roster filters by pod, brand and process. Brand coverage on the dashboard and reports is estimated in the browser from each person's main brand, not from saved daily coverage. |
+| Company, pod, brand, process, employee views | COMPLETE | All screens exist and the roster filters by pod, brand and process. Brand coverage comes from the roster's saved daily coverage, including backup cover. People who own two brands count for both. |
 | Manual editing and validation | COMPLETE | Locked cells, kept on regeneration, re-validated, audit history |
 | Employee availability changes | PARTIAL | A leave change re-validates the saved draft and flags clashes. Regenerating is a manual click. The impact-analysis API has no screen. |
 | Backup recommendations | COMPLETE | Every gap lists eligible backups; one-click assign |
@@ -325,6 +329,10 @@ After that, I'd do three things:
   - Acknowledged issues don't carry over to a newly generated version.
 - **Screens:** the month picker covers only three months. Coverage overrides,
   comp-offs and impact analysis have no screens.
+- **Coverage numbers use today's rules.** A roster's coverage is worked out
+  with the current coverage rules. If a rule changes after a roster is
+  published, its coverage numbers change too. Its saved issues stay as they
+  were when it was published.
 - **Security:**
   - No per-IP rate limiting or two-factor login, and no self-service password
     reset.
