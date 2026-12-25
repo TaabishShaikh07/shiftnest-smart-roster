@@ -356,6 +356,19 @@ export interface ApiRoster {
   }[];
   issues: ApiRosterIssue[];
   summary: { open_hard: number; open_soft: number; manual_cells: number; working_shifts: number };
+  /**
+   * Saved coverage per active brand process; arrays are indexed by day - 1.
+   * `required` uses the current coverage rules (also for published rosters).
+   * Optional: older API versions do not send it.
+   */
+  coverage?: ApiRosterCoverage[];
+}
+
+export interface ApiRosterCoverage {
+  brand_process_id: ApiId;
+  required: number[];
+  primary: number[];
+  backup: number[];
 }
 
 // --------------------------------------------------------------------------

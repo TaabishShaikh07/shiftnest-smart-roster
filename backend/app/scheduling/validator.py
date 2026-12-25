@@ -50,22 +50,23 @@ class Issue:
     details: dict = field(default_factory=dict)
 
 
-def validate(
+def staffed_by_day(
     data: RosterInput,
     statuses: dict[tuple[int, date], str],
     coverage: dict[tuple[int, date], list[tuple[int, bool]]],
-) -> list[Issue]:
+) -> tuple[dict[tuple[int, date], list[tuple[int, bool]]], list[Issue]]:
+    """Who validly staffs each (brand process, day), plus INVALID_ASSIGNMENT issues.
+
+    A saved cover counts only if the person is active, working that day and
+    assigned to the brand process. Shared by ``validate`` and
+    ``app.scheduling.coverage.summarize`` so both apply exactly the same rule.
+    """
     issues: list[Issue] = []
-    days = month_days(data.month)
-    need = required_staff(data)
     employees = {e.id: e for e in data.employees}
     label = {bp.id: bp.label or f"brand process {bp.id}" for bp in data.brand_processes}
     roles = {(a.employee_id, a.brand_process_id): a.role for a in data.assignments}
-    fixed = {(r.employee_id, r.day_of_week) for r in data.weekly_off_rules if r.rule_type == "FIXED"}
-    preferred = {(r.employee_id, r.day_of_week) for r in data.weekly_off_rules if r.rule_type == "PREFERRED"}
     name = lambda emp_id: employees[emp_id].code if emp_id in employees else f"employee {emp_id}"  # noqa: E731
 
-    # Coverage per (bp, day), checking each assignment is valid.
     staffed: dict[tuple[int, date], list[tuple[int, bool]]] = {}
     for (emp_id, d), items in sorted(coverage.items()):
         for bp_id, is_backup in items:
@@ -83,6 +84,27 @@ def validate(
                                     bp_id, emp_id))
                 continue
             staffed.setdefault((bp_id, d), []).append((emp_id, is_backup))
+    return staffed, issues
+
+
+def validate(
+    data: RosterInput,
+    statuses: dict[tuple[int, date], str],
+    coverage: dict[tuple[int, date], list[tuple[int, bool]]],
+) -> list[Issue]:
+    issues: list[Issue] = []
+    days = month_days(data.month)
+    need = required_staff(data)
+    employees = {e.id: e for e in data.employees}
+    label = {bp.id: bp.label or f"brand process {bp.id}" for bp in data.brand_processes}
+    roles = {(a.employee_id, a.brand_process_id): a.role for a in data.assignments}
+    fixed = {(r.employee_id, r.day_of_week) for r in data.weekly_off_rules if r.rule_type == "FIXED"}
+    preferred = {(r.employee_id, r.day_of_week) for r in data.weekly_off_rules if r.rule_type == "PREFERRED"}
+    name = lambda emp_id: employees[emp_id].code if emp_id in employees else f"employee {emp_id}"  # noqa: E731
+
+    # Coverage per (bp, day), checking each assignment is valid.
+    staffed, invalid = staffed_by_day(data, statuses, coverage)
+    issues.extend(invalid)
 
     for (bp_id, d), n in sorted(need.items(), key=lambda kv: (kv[0][1], kv[0][0])):
         people = staffed.get((bp_id, d), [])

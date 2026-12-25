@@ -44,6 +44,17 @@ export interface Employee {
   isPrimaryOwner: boolean;
   email: string;
   backupForBrand?: string;
+  /**
+   * Every brand this person is a PRIMARY on, by name (sorted). `brand` above
+   * stays the single "main" brand the edit form works with; a person who owns
+   * two brands appears here under both. Missing on data not built from the
+   * API (use `primaryBrandsOf()` in utils/rosterEngine.ts to read it).
+   */
+  primaryBrands?: string[];
+  /** PRIMARY processes per brand name, e.g. { 'ChargeUp Mobility': ['CS', 'NDR'] }. */
+  primaryProcessesByBrand?: Record<string, ProcessCode[]>;
+  /** Brand-process ids (database) this person is a PRIMARY on. */
+  primaryBrandProcessIds?: number[];
 }
 
 export interface Brand {
@@ -57,6 +68,8 @@ export interface Brand {
   slaTarget: number | null; // percentage; not stored in the database yet
   minDailyStaff: number;
   category: string;
+  /** Database ids of this brand's brand processes (to read saved roster coverage). */
+  brandProcessIds?: number[];
 }
 
 export interface Pod {
@@ -135,6 +148,10 @@ export interface ConflictItem {
   suggestedBackupPod: string;
   type: 'Single-Resource Leave' | 'Understaffed Day' | 'Missing Primary Owner';
   resolved?: boolean;
+  /** Plain brand name (brandName may read "Brand / PROCESS"). */
+  brand?: string;
+  /** True when the issue is a staffing gap (UNCOVERED_DAY / UNDERSTAFFED). */
+  isGap?: boolean;
 }
 
 export interface ActivityLog {

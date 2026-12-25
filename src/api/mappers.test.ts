@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { generateMonthMatrix } from '../utils/rosterEngine';
 import { SEED_RULES } from '../data/seedData';
-import { buildFixture } from './fixtures';
+import { buildFixture, buildMultiBrandFixture } from './fixtures';
 import {
   brandCodeFromName,
   buildDirectory,
@@ -13,6 +13,49 @@ import {
   planWeeklyOff,
   splitLeavesForEngine,
 } from './mappers';
+
+describe('buildDirectory with employees who own two brands', () => {
+  const dir = buildDirectory(buildMultiBrandFixture());
+  const emp = (code: string) => dir.employees.find((e) => e.id === code)!;
+
+  it('keeps every owned brand, and leaves `brand` as the main one', () => {
+    expect(emp('DS-1032')).toMatchObject({
+      brand: 'PixelPort Accessories', // 3 primaries beat 2: unchanged
+      primaryBrands: ['ChargeUp Mobility', 'PixelPort Accessories'],
+      primaryProcessesByBrand: {
+        'PixelPort Accessories': ['CS', 'ACC', 'NDR'],
+        'ChargeUp Mobility': ['CS', 'NDR'],
+      },
+      isPrimaryOwner: true,
+    });
+    // Tie on primaries: the existing code-order tie-break still picks `brand`.
+    expect(emp('DS-1026')).toMatchObject({
+      brand: 'BrightNest Lighting',
+      primaryBrands: ['BrightNest Lighting', 'Clay & Kiln Ceramics'],
+    });
+    expect(emp('DS-1003')).toMatchObject({
+      brand: 'Petal & Pine',
+      primaryBrands: ['Petal & Pine', 'VelvetSkin Organics'],
+    });
+  });
+
+  it('keeps brand-process ids for reading saved roster coverage', () => {
+    // ChargeUp is brand 29 in the fixture: brand processes 290 (CS) and 291 (NDR).
+    expect(dir.brands.find((b) => b.name === 'ChargeUp Mobility')!.brandProcessIds).toEqual([290, 291]);
+    expect(emp('DS-1032').primaryBrandProcessIds).toEqual([280, 281, 282, 290, 291]);
+    expect(emp('DS-1034').primaryBrandProcessIds).toEqual([]); // backup only
+  });
+
+  it('does not treat backup assignments as ownership', () => {
+    expect(emp('DS-1034')).toMatchObject({ brand: 'ChargeUp Mobility', isPrimaryOwner: false, primaryBrands: [] });
+  });
+
+  it('still names the real owner of each second brand', () => {
+    const owner = (name: string) => dir.brands.find((b) => b.name === name)!.primaryOwnerId;
+    expect(owner('ChargeUp Mobility')).toBe('DS-1032');
+    expect(owner('Clay & Kiln Ceramics')).toBe('DS-1026');
+  });
+});
 
 describe('buildDirectory', () => {
   const raw = buildFixture();
@@ -41,6 +84,14 @@ describe('buildDirectory', () => {
     });
     // Karan only backs up GlowCraft: shown on that brand, as support.
     expect(emp('DS-1006')).toMatchObject({ brand: 'GlowCraft D2C', isPrimaryOwner: false, status: 'Notice' });
+  });
+
+  it('lists only PRIMARY brands in primaryBrands', () => {
+    expect(emp('DS-1002')).toMatchObject({
+      primaryBrands: ['VelvetSkin Organics'], // the GlowCraft BACKUP is not ownership
+      primaryProcessesByBrand: { 'VelvetSkin Organics': ['CS', 'Order Mgmt'] },
+    });
+    expect(emp('DS-1006').primaryBrands).toEqual([]); // backup only
   });
 
   it('uses the PREFERRED weekly off before FIXED, and -1 when there is none', () => {

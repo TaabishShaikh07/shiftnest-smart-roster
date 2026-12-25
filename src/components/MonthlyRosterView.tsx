@@ -2,7 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { AlertTriangle, CheckCircle2, Download, Upload } from 'lucide-react';
 import { useOps } from '../context/OpsContext';
 import { ProcessCode, ShiftCode } from '../types/roster';
-import { getDayOfWeek, getDayShortName } from '../utils/rosterEngine';
+import { getDayOfWeek, getDayShortName, primaryBrandsOf } from '../utils/rosterEngine';
 
 function statusBadgeClass(code: ShiftCode): string {
   if (code === 'W') return 'bg-success-container text-on-success-container';
@@ -64,7 +64,8 @@ export const MonthlyRosterView: React.FC = () => {
     const q = globalSearch.trim().toLowerCase();
     return state.employees.filter((emp) => {
       if (podFilter !== 'ALL' && emp.pod !== podFilter) return false;
-      if (brandFilter !== 'ALL' && emp.brand !== brandFilter) return false;
+      // Shown under every brand they own, and under the brand they are listed with.
+      if (brandFilter !== 'ALL' && emp.brand !== brandFilter && !primaryBrandsOf(emp).includes(brandFilter)) return false;
       if (processFilter !== 'ALL' && !emp.processes.includes(processFilter)) return false;
       if (
         q &&

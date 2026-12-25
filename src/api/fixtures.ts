@@ -189,3 +189,77 @@ export function buildFixture(): RawData {
     compOffs: [],
   };
 }
+
+/**
+ * The five seed employees who each own two brands (supabase/seed.sql), with
+ * the same brand-process calendars. Before the multi-brand fix the second
+ * brand of each owner (VelvetSkin, Stride Lab, Zen Leaf, Clay & Kiln,
+ * ChargeUp) showed Team Size 0 and 0% coverage. Also includes a backup-only
+ * person and an INACTIVE primary on ChargeUp: the API's
+ * primary_employee_count counts that inactive person (2), Team Size must not.
+ */
+export function buildMultiBrandFixture(): RawData {
+  const owner = (id: number, code: string, full_name: string) => employee({ id, code, full_name });
+  const e1003 = owner(3, 'DS-1003', 'Owner 1003');
+  const e1012 = owner(12, 'DS-1012', 'Owner 1012');
+  const e1019 = owner(19, 'DS-1019', 'Owner 1019');
+  const e1026 = owner(26, 'DS-1026', 'Owner 1026');
+  const e1032 = owner(32, 'DS-1032', 'Owner 1032');
+  const e1034 = owner(34, 'DS-1034', 'Backup 1034');
+  const gone = employee({ id: 99, code: 'DS-1099', full_name: 'Former Owner', status: 'INACTIVE' });
+
+  const D = 'DAILY_EXCEPT_HOLIDAYS' as const;
+  const MS = 'MON_SAT_EXCEPT_HOLIDAYS' as const;
+  const A = 'ALL_DAYS' as const;
+  const PID: Record<string, number> = { CS: 1, ACC: 2, NDR: 3, RET: 4, OM: 5 };
+  const mk = (id: number, code: string, name: string, procs: [string, ApiBrandProcess['calendar_type']][], over: Partial<ApiBrandDetail> = {}) =>
+    brand({
+      id, code, name, process_count: procs.length, primary_employee_count: 1,
+      processes: procs.map(([p, cal], i) => bp(id * 10 + i, PID[p], p, { calendar_type: cal })),
+      ...over,
+    });
+
+  const velvet = mk(20, 'VELVETSKIN', 'VelvetSkin Organics', [['CS', D], ['RET', MS]]);
+  const petal = mk(21, 'PETALPINE', 'Petal & Pine', [['CS', MS], ['OM', MS]]);
+  const kinetix = mk(22, 'KINETIX', 'Kinetix Gear', [['CS', MS], ['NDR', MS], ['ACC', MS]]);
+  const stride = mk(23, 'STRIDELAB', 'Stride Lab Footwear', [['CS', MS], ['OM', MS]]);
+  const urban = mk(24, 'URBANBREW', 'UrbanBrew Coffee', [['CS', D], ['ACC', D], ['NDR', MS]]);
+  const zen = mk(25, 'ZENLEAF', 'Zen Leaf Teas', [['CS', MS], ['RET', MS]]);
+  const clay = mk(26, 'CLAYKILN', 'Clay & Kiln Ceramics', [['CS', MS], ['OM', MS]]);
+  const bright = mk(27, 'BRIGHTNEST', 'BrightNest Lighting', [['CS', MS], ['NDR', MS]]);
+  const pixel = mk(28, 'PIXELPORT', 'PixelPort Accessories', [['CS', A], ['ACC', A], ['NDR', D]]);
+  const charge = mk(29, 'CHARGEUP', 'ChargeUp Mobility', [['CS', D], ['NDR', D]], { primary_employee_count: 2 });
+
+  let n = 2000;
+  const prim = (e: ApiEmployee, b: ApiBrandDetail, ...procs: string[]) =>
+    procs.map((p) => assignment(n++, e, b, p, 'PRIMARY'));
+
+  return {
+    employees: [e1003, e1012, e1019, e1026, e1032, e1034, gone],
+    pods: [
+      {
+        id: 1, code: 'ALPHA', name: 'Pod Alpha', focus_area: null, lead_employee_id: null, lead_code: null,
+        lead_name: null, employee_count: 7, active_employee_count: 6, brand_count: 10, created_at: T,
+      },
+    ],
+    brands: [velvet, petal, kinetix, stride, urban, zen, clay, bright, pixel, charge],
+    processes: Object.entries(PID).map(([code, id]) => ({
+      id, code, name: code, description: null, priority: 'HIGH' as const, brand_count: 0, created_at: T,
+    })),
+    assignments: [
+      // Same order and counts as the seed: the first brand listed wins `brand`.
+      ...prim(e1003, velvet, 'CS', 'RET'), ...prim(e1003, petal, 'CS', 'OM'),
+      ...prim(e1012, kinetix, 'CS', 'NDR', 'ACC'), ...prim(e1012, stride, 'CS', 'OM'),
+      ...prim(e1019, urban, 'CS', 'ACC', 'NDR'), ...prim(e1019, zen, 'CS', 'RET'),
+      ...prim(e1026, clay, 'CS', 'OM'), ...prim(e1026, bright, 'CS', 'NDR'),
+      ...prim(e1032, pixel, 'CS', 'ACC', 'NDR'), ...prim(e1032, charge, 'CS', 'NDR'),
+      assignment(n++, e1034, charge, 'CS', 'BACKUP'),
+      assignment(n++, e1034, charge, 'NDR', 'BACKUP'),
+      ...prim(gone, charge, 'CS'),
+    ],
+    weeklyOffRules: [],
+    leaves: [],
+    holidays: [{ id: 1, holiday_date: '2026-12-25', name: 'Christmas Day', day_of_week: 5, created_at: T }],
+    compOffs: [],
+  };
+}

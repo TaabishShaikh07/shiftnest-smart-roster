@@ -10,6 +10,7 @@ from app.db import Database
 from app.errors import ApiError, InvalidInput, NotFound
 from app.repositories.rosters import RosterRepository, month_end
 from app.scheduling import engine
+from app.scheduling.coverage import summarize
 from app.scheduling.engine import LEAVE, RosterInput, generate, month_days
 from app.scheduling.validator import Issue, validate
 
@@ -27,6 +28,9 @@ class RosterService:
     def __init__(self, db: Database) -> None:
         self.db = db
         self.repo = RosterRepository(db)
+        # State _revalidate() just loaded, handed once to the _detail() that follows
+        # in the same transaction so the response does not load it again.
+        self._fresh_state: dict[int, tuple[RosterInput, dict, dict]] = {}
 
     # -- reads ------------------------------------------------------------
 
@@ -53,7 +57,8 @@ class RosterService:
         codes = {r["id"]: (r["code"], r["full_name"]) for r in self.db.fetch_all(
             "select id, code, full_name from public.employees")}
         rows: dict[int, dict[str, Any]] = {}
-        for e in self.repo.entries(roster_id):
+        entries = self.repo.entries(roster_id)
+        for e in entries:
             row = rows.setdefault(e["employee_id"], {
                 "employee_id": e["employee_id"], "employee_code": codes[e["employee_id"]][0],
                 "employee_name": codes[e["employee_id"]][1], "statuses": ["W"] * len(days), "manual_days": []})
@@ -62,11 +67,20 @@ class RosterService:
                 row["manual_days"].append(e["work_date"].day)
         issues = self.repo.issues(roster_id)
         open_issues = [i for i in issues if i["status"] == "OPEN"]
+        fresh = self._fresh_state.pop(roster_id, None)
+        if fresh is not None:
+            data, statuses, coverage = fresh
+        else:
+            data = self.repo.load_input(roster["month"])
+            statuses = {(e["employee_id"], e["work_date"]): e["status"] for e in entries}
+            coverage = self._coverage_map(roster_id)
         return {
             **roster,
             "days_in_month": len(days),
             "rows": sorted(rows.values(), key=lambda r: r["employee_code"]),
             "issues": issues,
+            # Per active brand process and day: required (current rules), valid primary and backup cover.
+            "coverage": summarize(data, statuses, coverage),
             "summary": {
                 "open_hard": sum(1 for i in open_issues if i["severity"] == "HARD"),
                 "open_soft": sum(1 for i in open_issues if i["severity"] == "SOFT"),
@@ -225,10 +239,13 @@ class RosterService:
     def _state(self, roster_id: int, month: date):
         data = self.repo.load_input(month)
         statuses = {(e["employee_id"], e["work_date"]): e["status"] for e in self.repo.entries(roster_id)}
+        return data, statuses, self._coverage_map(roster_id)
+
+    def _coverage_map(self, roster_id: int) -> dict[tuple[int, date], list[tuple[int, bool]]]:
         coverage: dict[tuple[int, date], list[tuple[int, bool]]] = defaultdict(list)
         for c in self.repo.coverage(roster_id):
             coverage[(c["employee_id"], c["work_date"])].append((c["brand_process_id"], c["is_backup_cover"]))
-        return data, statuses, dict(coverage)
+        return dict(coverage)
 
     @staticmethod
     def _coverage_with_days(data: RosterInput, statuses, coverage, days: list[date]):
@@ -256,4 +273,5 @@ class RosterService:
         data, statuses, coverage = self._state(roster_id, month)
         issues = validate(data, statuses, coverage)
         self.repo.replace_open_issues(roster_id, issues)
+        self._fresh_state[roster_id] = (data, statuses, coverage)
         return issues

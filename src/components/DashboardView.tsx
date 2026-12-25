@@ -13,6 +13,7 @@ import {
 import { useOps } from '../context/OpsContext';
 import { CALENDAR_MODEL_LABEL } from '../data/seedData';
 import { formatLeaveDates } from '../utils/dates';
+import { leaveCoverageStatus, primaryBrandsOf } from '../utils/rosterEngine';
 
 export const DashboardView: React.FC = () => {
   const {
@@ -21,7 +22,9 @@ export const DashboardView: React.FC = () => {
     activeMonthMeta,
     activeRoster,
     unresolvedConflicts,
+    summary,
     brandCoverage,
+    activeCoverage,
     weeklyTrend,
     setActiveRoute,
     dashboard,
@@ -69,7 +72,8 @@ export const DashboardView: React.FC = () => {
     [state.employees, activeRoster.matrix, refIdx]
   );
 
-  const understaffedBrandCount = new Set(unresolvedConflicts.map((c) => c.brandName)).size;
+  // Distinct brands with an open staffing gap (same count as the Monthly Roster card).
+  const understaffedBrandCount = summary.understaffedBrands;
 
   // Share of brand operating days in the month that the roster covers.
   const rosterCompletionPct = useMemo(() => {
@@ -120,25 +124,39 @@ export const DashboardView: React.FC = () => {
         const conflict = unresolvedConflicts.find(
           (cf) => cf.employeeId === lv.employeeId && cf.month === lv.month
         );
-        const brand = state.brands.find((b) => b.name === emp?.brand);
-        const isSingle = brand?.staffingModel === 'Single Owner';
-        const status: 'Conflict' | 'Covered' | 'Review' = conflict
-          ? conflict.severity === 'Critical'
+        // Every brand the person owns: leave on a sole-owned second brand needs review too.
+        const owned = emp ? primaryBrandsOf(emp) : [];
+        const brandNames = owned.length ? owned : emp?.brand ? [emp.brand] : [];
+        const isSingle = brandNames.some(
+          (name) => state.brands.find((b) => b.name === name)?.staffingModel === 'Single Owner'
+        );
+        // With a saved roster: what actually happens on the leave days to the
+        // processes this person is PRIMARY on. Without one: the earlier estimate.
+        const impact = leaveCoverageStatus(activeCoverage, emp, lv.days);
+        const status: 'Conflict' | 'Covered' | 'Review' =
+          impact === 'gap'
             ? 'Conflict'
-            : 'Review'
-          : lv.coveredById || !isSingle
-          ? 'Covered'
-          : 'Review';
-        return { lv, emp, status, conflict };
+            : impact === 'backup' || impact === 'covered'
+            ? 'Covered'
+            : conflict
+            ? conflict.severity === 'Critical'
+              ? 'Conflict'
+              : 'Review'
+            : lv.coveredById || !isSingle
+            ? 'Covered'
+            : 'Review';
+        return { lv, emp, status, conflict, brandLabel: brandNames.join(', '), byBackup: impact === 'backup' };
       })
-      .filter(({ emp }) => !q || emp?.name.toLowerCase().includes(q) || emp?.brand.toLowerCase().includes(q))
+      .filter(
+        ({ emp, brandLabel }) => !q || emp?.name.toLowerCase().includes(q) || brandLabel.toLowerCase().includes(q)
+      )
       .sort((a, b) => {
         const minA = Math.min(...a.lv.days);
         const minB = Math.min(...b.lv.days);
         return Math.abs(minA - activeMonthMeta.referenceDay) - Math.abs(minB - activeMonthMeta.referenceDay);
       })
       .slice(0, 3);
-  }, [state.leaves, state.activeMonth, state.employees, state.brands, unresolvedConflicts, q, activeMonthMeta.referenceDay]);
+  }, [state.leaves, state.activeMonth, state.employees, state.brands, unresolvedConflicts, activeCoverage, q, activeMonthMeta.referenceDay]);
 
   // SVG chart scale
   const chartMax = Math.max(32, state.employees.length);
@@ -300,8 +318,10 @@ export const DashboardView: React.FC = () => {
                   : 'text-on-success-container'
               }`}
             >
-              {unresolvedConflicts.length > 0
+              {understaffedBrandCount > 0
                 ? `${understaffedBrandCount} Brand${understaffedBrandCount === 1 ? '' : 's'} Understaffed`
+                : unresolvedConflicts.length > 0
+                ? 'No Brands Understaffed'
                 : 'All Brands Covered'}
             </p>
           </div>
@@ -538,7 +558,11 @@ export const DashboardView: React.FC = () => {
                       {row.staffCount}
                     </td>
                     <td className="px-gutter-lg py-gutter-md whitespace-nowrap">
-                      {row.status === 'Gap' ? (
+                      {row.operatingDays === 0 ? (
+                        <span className="inline-flex px-2.5 py-0.5 rounded-full bg-surface-container text-on-surface-variant font-label text-label-sm">
+                          {row.source === 'not-generated' ? 'Not generated' : '—'}
+                        </span>
+                      ) : row.status === 'Gap' ? (
                         <span className="inline-flex px-2.5 py-0.5 rounded-full bg-error-container text-on-error-container font-label text-label-sm tabular-nums">
                           {row.coveragePct}% (Gap)
                         </span>
@@ -583,7 +607,7 @@ export const DashboardView: React.FC = () => {
               </button>
             </div>
             <div className="divide-y divide-outline-variant">
-              {upcomingLeaves.map(({ lv, emp, status }) => (
+              {upcomingLeaves.map(({ lv, emp, status, brandLabel, byBackup }) => (
                 <div
                   key={lv.id}
                   onClick={() =>
@@ -595,7 +619,7 @@ export const DashboardView: React.FC = () => {
                     <p className="font-body text-body-md text-on-surface font-medium truncate">
                       {emp?.name || lv.employeeId}{' '}
                       <span className="text-on-surface-variant font-normal">
-                        • {emp?.brand}
+                        • {brandLabel}
                       </span>
                     </p>
                     <p
@@ -611,7 +635,9 @@ export const DashboardView: React.FC = () => {
                       {status === 'Conflict'
                         ? 'Single-resource impact'
                         : status === 'Covered'
-                        ? 'Covered by team'
+                        ? byBackup
+                          ? 'Covered by backup'
+                          : 'Covered by team'
                         : 'Pending backup'}
                     </p>
                   </div>
