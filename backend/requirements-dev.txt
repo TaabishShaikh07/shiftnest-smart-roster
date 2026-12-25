@@ -1,5 +1,6 @@
 # Local development and testing only. Never installed on Vercel.
 -r requirements.txt
 uvicorn==0.58.0   # local ASGI server (Vercel runs the app itself)
+python-dotenv==1.2.4  # lets `uvicorn --env-file ../.env` load local settings
 pytest==9.2.0
 httpx2==2.18.2    # HTTP client used by fastapi.testclient (successor to httpx)

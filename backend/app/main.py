@@ -1,19 +1,25 @@
 """FastAPI application entrypoint.
 
 Vercel (Services) loads ``app.main:app`` from the ``backend/`` service root.
-Locally, run ``uvicorn app.main:app --reload`` from inside ``backend/``.
+Locally, run ``uvicorn app.main:app --reload --env-file ../.env`` from inside
+``backend/`` (see backend/README.md).
 
 Every route lives under the ``/api`` prefix because Vercel's rewrite keeps the
 original request path: a browser request to ``/api/health`` reaches this app
 as ``/api/health``. The Vite dev server proxies ``/api`` the same way, so the
 frontend and backend share one origin in both environments and no CORS
 configuration is needed.
+
+Authentication is NOT implemented yet: every endpoint is open to anyone who
+can reach the API. Do not deploy it publicly with real data until it is (see
+backend/README.md, "Security").
 """
 
 from fastapi import FastAPI
 
 from app import __version__
-from app.routers import health
+from app.errors import register_exception_handlers
+from app.routers import availability, dashboard, employees, health, organisation
 
 API_PREFIX = "/api"
 
@@ -26,7 +32,21 @@ def create_app() -> FastAPI:
         openapi_url=f"{API_PREFIX}/openapi.json",
         redoc_url=None,
     )
-    app.include_router(health.router, prefix=API_PREFIX)
+    register_exception_handlers(app)
+    for router in (
+        health.router,
+        employees.router,
+        organisation.pods,
+        organisation.brands,
+        organisation.processes,
+        organisation.assignments,
+        availability.weekly_offs,
+        availability.leaves,
+        availability.holidays,
+        availability.comp_offs,
+        dashboard.router,
+    ):
+        app.include_router(router, prefix=API_PREFIX)
     return app
 
 

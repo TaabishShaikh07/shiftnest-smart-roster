@@ -1,3 +1,4 @@
 # Runtime dependencies installed by Vercel for the API service.
 # Keep this minimal: everything here is bundled into the deployed function.
 fastapi==0.168.4
+pg8000==1.31.8    # pure-Python PostgreSQL driver (no compiled code to install)

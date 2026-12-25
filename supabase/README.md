@@ -29,24 +29,25 @@ All four files are **safe to run more than once**:
 
 ## Connecting the backend (from Phase 3)
 
-In the Supabase dashboard, open **Project Settings → API** and copy:
+The FastAPI backend connects to PostgreSQL directly, so it needs **one** value:
 
 | Value | Put it in | Notes |
 |---|---|---|
-| Project URL | `SUPABASE_URL` | Not secret |
-| `service_role` key | `SUPABASE_SERVICE_ROLE_KEY` | **Secret.** Backend only |
+| Connection string, **Transaction pooler** (dashboard: **Connect**) | `DATABASE_URL` | **Secret.** Backend only |
 
-Put these in a local `.env` file (gitignored) and, when you deploy, in Vercel's
-environment variables. Never commit them, never give them a `VITE_` prefix, and
-never use the service-role key in frontend code.
+Put it in a local `.env` file (gitignored) and, when you deploy, in Vercel's
+environment variables. Never commit it and never give it a `VITE_` prefix.
+The backend does not use the Supabase API keys (`anon`, `service_role`), so
+they don't need to be stored anywhere. Details: `backend/README.md`.
 
 ## Security model
 
 Every table has **Row Level Security enabled with no policies**. Supabase's
 public `anon` key, which is safe to expose, can therefore read and write
-nothing. All data access goes through the FastAPI backend, which uses the
-service-role key on the server. If the browser ever needs direct access,
-add narrowly scoped policies in a new migration.
+nothing through Supabase's Data API. All data access goes through the FastAPI
+backend, which connects as the database owner (`postgres`). Table owners are
+not subject to RLS, so the backend can still read and write. If the browser
+ever needs direct access, add narrowly scoped policies in a new migration.
 
 ## Data model in one paragraph
 
