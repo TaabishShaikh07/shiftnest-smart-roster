@@ -1,5 +1,6 @@
 import React from 'react';
 import { DashboardView } from './components/DashboardView';
+import { DataGate } from './components/DataState';
 import {
   AssignmentsView,
   BrandsView,
@@ -58,7 +59,9 @@ export default function App() {
   return (
     <OpsProvider>
       <Layout>
-        <ActiveView />
+        <DataGate>
+          <ActiveView />
+        </DataGate>
       </Layout>
     </OpsProvider>
   );

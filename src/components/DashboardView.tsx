@@ -12,7 +12,7 @@ import {
 } from 'lucide-react';
 import { useOps } from '../context/OpsContext';
 import { CALENDAR_MODEL_LABEL } from '../data/seedData';
-import { formatDayRanges } from '../utils/rosterEngine';
+import { formatLeaveDates } from '../utils/dates';
 
 export const DashboardView: React.FC = () => {
   const {
@@ -24,6 +24,7 @@ export const DashboardView: React.FC = () => {
     brandCoverage,
     weeklyTrend,
     setActiveRoute,
+    dashboard,
   } = useOps();
 
   const [hoveredBar, setHoveredBar] = useState<number | null>(null);
@@ -31,10 +32,22 @@ export const DashboardView: React.FC = () => {
 
   const q = globalSearch.trim().toLowerCase();
 
-  const activeCount = state.employees.filter((e) => e.status === 'Active').length;
-  const noticeCount = state.employees.filter((e) => e.status === 'Notice').length;
-  const singleOwnerBrands = state.brands.filter((b) => b.staffingModel === 'Single Owner').length;
-  const multiStaffBrands = state.brands.filter((b) => b.staffingModel === 'Multi-Staff').length;
+  // Headline counts come from GET /api/dashboard/summary (computed in
+  // PostgreSQL). Until it loads they fall back to the same counts derived
+  // from the API data already in memory, never to fixed numbers.
+  const totalEmployees = dashboard?.employees.total ?? state.employees.length;
+  const activeCount =
+    dashboard?.employees.active ?? state.employees.filter((e) => e.status === 'Active').length;
+  const noticeCount =
+    dashboard?.employees.notice ?? state.employees.filter((e) => e.status === 'Notice').length;
+  const totalBrands = dashboard?.brands.total ?? state.brands.length;
+  const activeBrands = dashboard?.brands.active ?? state.brands.length;
+  const singleOwnerBrands =
+    dashboard?.brands.single_resource ?? state.brands.filter((b) => b.staffingModel === 'Single Owner').length;
+  const multiStaffBrands =
+    dashboard?.brands.multi_resource ?? state.brands.filter((b) => b.staffingModel === 'Multi-Staff').length;
+  const podCount = dashboard?.pods.length ?? state.pods.length;
+  const processCount = dashboard?.processes.processes ?? state.processes.length;
 
   const refIdx = activeMonthMeta.referenceDay - 1;
   const workingToday = useMemo(
@@ -58,21 +71,21 @@ export const DashboardView: React.FC = () => {
 
   const understaffedBrandCount = new Set(unresolvedConflicts.map((c) => c.brandName)).size;
 
-  const totalSlots = state.employees.length * activeMonthMeta.daysInMonth;
+  // Share of brand operating days in the month that the roster covers.
   const rosterCompletionPct = useMemo(() => {
-    if (totalSlots === 0) return 100;
-    const gapTotal = brandCoverage.reduce((acc, r) => acc + r.gapDays, 0);
-    return Math.max(0, Math.round(((totalSlots - gapTotal * 12) / totalSlots) * 1000) / 10);
-  }, [brandCoverage, totalSlots]);
+    const operating = brandCoverage.reduce((acc, r) => acc + r.operatingDays, 0);
+    const covered = brandCoverage.reduce((acc, r) => acc + r.coveredDays, 0);
+    return operating === 0 ? 0 : Math.round((covered / operating) * 1000) / 10;
+  }, [brandCoverage]);
 
   const podStats = useMemo(() => {
-    const maxCount = Math.max(
-      1,
-      ...state.pods.map((p) => state.employees.filter((e) => e.pod === p.name).length)
-    );
+    const podCountOf = (name: string) =>
+      dashboard?.pods.find((p) => p.name === name)?.employee_count ??
+      state.employees.filter((e) => e.pod === name).length;
+    const maxCount = Math.max(1, ...state.pods.map((p) => podCountOf(p.name)));
     return state.pods
       .map((pod) => {
-        const count = state.employees.filter((e) => e.pod === pod.name).length;
+        const count = podCountOf(pod.name);
         return {
           pod,
           count,
@@ -85,7 +98,7 @@ export const DashboardView: React.FC = () => {
           item.pod.name.toLowerCase().includes(q) ||
           item.pod.label.toLowerCase().includes(q)
       );
-  }, [state.pods, state.employees, q]);
+  }, [state.pods, state.employees, dashboard, q]);
 
   const visibleBrandCoverage = useMemo(() => {
     const filtered = brandCoverage.filter(
@@ -144,8 +157,8 @@ export const DashboardView: React.FC = () => {
             Operations Overview
           </h1>
           <p className="font-body text-body-md text-on-surface-variant mt-1">
-            Live staffing health across {state.pods.length} pods, {state.brands.length} D2C brands, and{' '}
-            {state.employees.length} operational specialists for {activeMonthMeta.label}.
+            Live staffing health across {podCount} pods, {totalBrands} D2C brands, and{' '}
+            {totalEmployees} operational specialists for {activeMonthMeta.label}.
           </p>
         </div>
         <div className="flex items-center gap-gutter-sm">
@@ -174,7 +187,7 @@ export const DashboardView: React.FC = () => {
           </div>
           <div>
             <p className="font-headline text-display-lg text-on-surface tabular-nums">
-              {state.employees.length}
+              {totalEmployees}
             </p>
             <p className="font-label text-label-md text-success mt-1 tabular-nums">
               {activeCount} Active • {noticeCount} Notice
@@ -195,7 +208,7 @@ export const DashboardView: React.FC = () => {
           </div>
           <div>
             <p className="font-headline text-display-lg text-on-surface tabular-nums">
-              {state.brands.length}
+              {activeBrands}
             </p>
             <p className="font-label text-label-md text-on-surface-variant mt-1 tabular-nums">
               {singleOwnerBrands} Single • {multiStaffBrands} Multi-staff
@@ -216,10 +229,10 @@ export const DashboardView: React.FC = () => {
           </div>
           <div>
             <p className="font-headline text-display-lg text-on-surface tabular-nums">
-              {state.pods.length}
+              {podCount}
             </p>
             <p className="font-label text-label-md text-on-surface-variant mt-1 tabular-nums">
-              {state.processes.length} Core Processes
+              {processCount} Core Processes
             </p>
           </div>
         </button>
@@ -421,7 +434,7 @@ export const DashboardView: React.FC = () => {
           <div>
             <h2 className="font-title text-title-lg text-on-surface">Pod Distribution</h2>
             <p className="font-body text-body-md text-on-surface-variant">
-              {state.employees.length} employees across {state.pods.length} operational pods
+              {totalEmployees} employees across {podCount} operational pods
             </p>
           </div>
 
@@ -435,7 +448,7 @@ export const DashboardView: React.FC = () => {
               >
                 <div className="flex justify-between font-label text-label-md">
                   <span className="text-on-surface group-hover:text-primary transition-colors">
-                    {pod.name} ({pod.label})
+                    {pod.label ? `${pod.name} (${pod.label})` : pod.name}
                   </span>
                   <span className="text-on-surface-variant tabular-nums">{count}</span>
                 </div>
@@ -461,8 +474,8 @@ export const DashboardView: React.FC = () => {
                 Brand Staffing &amp; Coverage Status
               </h2>
               <p className="font-body text-body-md text-on-surface-variant">
-                {Math.round((singleOwnerBrands / Math.max(1, state.brands.length)) * 100)}% single-resource dedicated owners,{' '}
-                {Math.round((multiStaffBrands / Math.max(1, state.brands.length)) * 100)}% multi-employee teams
+                {Math.round((singleOwnerBrands / Math.max(1, totalBrands)) * 100)}% single-resource dedicated owners,{' '}
+                {Math.round((multiStaffBrands / Math.max(1, totalBrands)) * 100)}% multi-employee teams
               </p>
             </div>
             <div className="flex items-center gap-gutter-md shrink-0">
@@ -594,7 +607,7 @@ export const DashboardView: React.FC = () => {
                           : 'text-on-surface-variant'
                       }`}
                     >
-                      {formatDayRanges(lv.month, lv.days)} •{' '}
+                      {formatLeaveDates(lv)} •{' '}
                       {status === 'Conflict'
                         ? 'Single-resource impact'
                         : status === 'Covered'
@@ -646,6 +659,9 @@ export const DashboardView: React.FC = () => {
                   </span>
                 </li>
               ))}
+              {state.activities.length === 0 && (
+                <li className="py-2">No roster activity recorded in this browser yet.</li>
+              )}
             </ul>
           </div>
         </div>

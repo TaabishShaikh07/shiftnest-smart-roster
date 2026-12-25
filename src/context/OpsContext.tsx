@@ -1,16 +1,14 @@
-import React, { createContext, useContext, useEffect, useMemo, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { api, describeError, type ApiClient } from '../api/client';
 import {
-  MONTHS,
-  SEED_ACTIVITIES,
-  SEED_BRANDS,
-  SEED_EMPLOYEES,
-  SEED_HOLIDAYS,
-  SEED_LEAVES,
-  SEED_PODS,
-  SEED_PROCESSES,
-  SEED_RULES,
-  SEED_SETTINGS,
-} from '../data/seedData';
+  buildDirectory,
+  EMPTY_DIRECTORY,
+  splitLeavesForEngine,
+  type RawData,
+} from '../api/mappers';
+import * as ops from '../api/operations';
+import type { ApiCompOff, ApiDashboardSummary } from '../api/types';
+import { MONTH_LIST, MONTHS, SEED_RULES, SEED_SETTINGS } from '../data/seedData';
 import {
   ActivityLog,
   AppState,
@@ -20,10 +18,12 @@ import {
   Holiday,
   LeaveRequest,
   MonthKey,
+  MonthRosterState,
   NavRoute,
   ShiftCode,
   WorkspaceSettings,
 } from '../types/roster';
+import { dateInMonth, todayIso } from '../utils/dates';
 import {
   computeBrandCoverage,
   computeRosterSummary,
@@ -34,7 +34,20 @@ import {
   STATUS_CYCLE,
 } from '../utils/rosterEngine';
 
-const STORAGE_KEY = 'datastraw_ops_roster_v1';
+/*
+ * Where data lives (Phase 4):
+ * - Employees, pods, brands, processes, assignments, weekly-off rules, leaves,
+ *   holidays, comp-offs and dashboard counts come from the FastAPI backend
+ *   (PostgreSQL). They are never written to localStorage.
+ * - Roster matrices are generated in the browser from that data by the
+ *   existing roster engine. The backend has no roster API yet (later phase),
+ *   so manual cell overrides, roster status/version, coverage rules,
+ *   conflict resolutions, workspace settings and the activity log are kept in
+ *   localStorage under LOCAL_KEY.
+ */
+const LOCAL_KEY = 'datastraw_ops_local_v2';
+/** Pre-Phase-4 key that held a full copy of the demo data; removed on load. */
+const LEGACY_KEY = 'datastraw_ops_roster_v1';
 
 export interface ToastMessage {
   id: number;
@@ -42,60 +55,84 @@ export interface ToastMessage {
   tone: 'success' | 'info' | 'warning' | 'error';
 }
 
-function buildInitialState(): AppState {
-  const rosters: AppState['rosters'] = {
-    '2026-11': {
-      status: 'PUBLISHED',
-      version: 2,
-      matrix: generateMonthMatrix('2026-11', SEED_EMPLOYEES, SEED_LEAVES, SEED_HOLIDAYS, SEED_RULES),
-      lastGeneratedAt: '2026-10-29 18:40',
-      generatedBy: 'Rohan Malhotra',
-    },
-    '2026-12': {
-      status: 'DRAFT',
-      version: 3,
-      matrix: generateMonthMatrix('2026-12', SEED_EMPLOYEES, SEED_LEAVES, SEED_HOLIDAYS, SEED_RULES),
-      lastGeneratedAt: '2026-12-23 09:15',
-      generatedBy: 'Rohan Malhotra',
-    },
-    '2027-01': {
-      status: 'DRAFT',
-      version: 1,
-      matrix: generateMonthMatrix('2027-01', SEED_EMPLOYEES, SEED_LEAVES, SEED_HOLIDAYS, SEED_RULES),
-      lastGeneratedAt: '2026-12-20 14:10',
-      generatedBy: 'Rohan Malhotra',
-    },
-  };
+export type LoadStatus = 'loading' | 'ready' | 'error';
 
+type RosterMeta = Omit<MonthRosterState, 'matrix'>;
+type Overrides = Record<string, Record<string, Record<number, ShiftCode>>>;
+
+interface LocalState {
+  activeMonth: MonthKey;
+  rules: AppState['rules'];
+  rosterMeta: Record<MonthKey, RosterMeta>;
+  overrides: Overrides; // month -> employee code -> day index -> code
+  backupAssignments: AppState['backupAssignments'];
+  resolvedConflictIds: string[];
+  activities: ActivityLog[];
+  settings: WorkspaceSettings;
+}
+
+function initialLocalState(): LocalState {
+  const rosterMeta = {} as Record<MonthKey, RosterMeta>;
+  MONTH_LIST.forEach((m) => {
+    rosterMeta[m] = { status: 'DRAFT', version: 1, lastGeneratedAt: '', generatedBy: '' };
+  });
   return {
-    activeMonth: '2026-12',
-    employees: SEED_EMPLOYEES,
-    brands: SEED_BRANDS,
-    pods: SEED_PODS,
-    processes: SEED_PROCESSES,
-    leaves: SEED_LEAVES,
-    holidays: SEED_HOLIDAYS,
+    activeMonth: SEED_SETTINGS.defaultMonth,
     rules: SEED_RULES,
-    rosters,
+    rosterMeta,
+    overrides: {},
     backupAssignments: {},
     resolvedConflictIds: [],
-    activities: SEED_ACTIVITIES,
+    activities: [],
     settings: SEED_SETTINGS,
   };
 }
 
-function loadState(): AppState {
+function loadLocalState(): LocalState {
+  const fallback = initialLocalState();
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return buildInitialState();
-    const parsed = JSON.parse(raw) as AppState;
-    if (!parsed || !parsed.employees || !parsed.rosters || !parsed.activeMonth) {
-      return buildInitialState();
-    }
-    return parsed;
+    localStorage.removeItem(LEGACY_KEY);
+    const raw = localStorage.getItem(LOCAL_KEY);
+    if (!raw) return fallback;
+    const parsed = JSON.parse(raw) as Partial<LocalState>;
+    if (!parsed || typeof parsed !== 'object') return fallback;
+    return {
+      ...fallback,
+      ...parsed,
+      activeMonth: MONTH_LIST.includes(parsed.activeMonth as MonthKey)
+        ? (parsed.activeMonth as MonthKey)
+        : fallback.activeMonth,
+      rosterMeta: { ...fallback.rosterMeta, ...(parsed.rosterMeta ?? {}) },
+      settings: { ...fallback.settings, ...(parsed.settings ?? {}) },
+    };
   } catch {
-    return buildInitialState();
+    return fallback;
   }
+}
+
+function applyOverrides(
+  matrix: Record<string, ShiftCode[]>,
+  overrides: Record<string, Record<number, ShiftCode>> | undefined,
+): Record<string, ShiftCode[]> {
+  if (!overrides) return matrix;
+  const next = { ...matrix };
+  Object.entries(overrides).forEach(([employeeId, days]) => {
+    const row = next[employeeId];
+    if (!row) return; // employee no longer exists
+    const copy = [...row];
+    Object.entries(days).forEach(([idx, code]) => {
+      const i = Number(idx);
+      if (i >= 0 && i < copy.length) copy[i] = code;
+    });
+    next[employeeId] = copy;
+  });
+  return next;
+}
+
+/** Months (of the three roster months) a date range touches. */
+function monthsTouched(dates: string[]): MonthKey[] {
+  const keys = new Set(dates.map((d) => d.slice(0, 7)));
+  return MONTH_LIST.filter((m) => keys.has(m));
 }
 
 interface OpsContextValue {
@@ -108,6 +145,15 @@ interface OpsContextValue {
   dismissToast: () => void;
   showToast: (text: string, tone?: ToastMessage['tone']) => void;
 
+  // Backend connection
+  loadStatus: LoadStatus;
+  loadError: string | null;
+  isSaving: boolean;
+  reload: () => Promise<void>;
+  dashboard: ApiDashboardSummary | null;
+  dashboardError: string | null;
+  compOffs: ApiCompOff[];
+
   // Derived data for active month
   activeMonthMeta: (typeof MONTHS)[MonthKey];
   activeRoster: AppState['rosters'][MonthKey];
@@ -117,7 +163,7 @@ interface OpsContextValue {
   brandCoverage: ReturnType<typeof computeBrandCoverage>;
   weeklyTrend: ReturnType<typeof computeWeeklyTrend>;
 
-  // Actions
+  // Actions (local roster workspace)
   setActiveMonth: (month: MonthKey) => void;
   regenerateRoster: (month?: MonthKey) => void;
   publishRoster: (month?: MonthKey) => void;
@@ -127,15 +173,15 @@ interface OpsContextValue {
   resolveConflict: (conflictId: string) => void;
   exportActiveCsv: () => void;
 
-  // Entity mutations
-  addEmployee: (emp: Omit<Employee, 'id'>) => void;
-  updateEmployee: (emp: Employee) => void;
-  addBrand: (brand: Omit<Brand, 'id'>) => void;
-  updateBrand: (brand: Brand) => void;
-  addLeave: (leave: Omit<LeaveRequest, 'id' | 'requestedOn'>) => void;
-  updateLeaveStatus: (leaveId: string, status: LeaveRequest['status']) => void;
-  addHoliday: (holiday: Omit<Holiday, 'id'>) => void;
-  deleteHoliday: (holidayId: string) => void;
+  // Entity mutations (saved through the API; resolve to true on success)
+  addEmployee: (emp: Omit<Employee, 'id'>) => Promise<boolean>;
+  updateEmployee: (emp: Employee) => Promise<boolean>;
+  addBrand: (brand: Omit<Brand, 'id'>) => Promise<boolean>;
+  updateBrand: (brand: Brand) => Promise<boolean>;
+  addLeave: (leave: Omit<LeaveRequest, 'id' | 'requestedOn'>) => Promise<boolean>;
+  updateLeaveStatus: (leaveId: string, status: LeaveRequest['status']) => Promise<boolean>;
+  addHoliday: (holiday: Omit<Holiday, 'id'>) => Promise<boolean>;
+  deleteHoliday: (holidayId: string) => Promise<boolean>;
   toggleHolidayModel: (holidayId: string, model: Holiday['appliesTo'][number]) => void;
   toggleRule: (ruleId: string) => void;
   updateRuleThreshold: (ruleId: string, value: number) => void;
@@ -145,43 +191,132 @@ interface OpsContextValue {
 
 const OpsContext = createContext<OpsContextValue | null>(null);
 
-export const OpsProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [state, setState] = useState<AppState>(() => loadState());
+interface OpsProviderProps {
+  children: React.ReactNode;
+  /** API client; tests pass one with a stubbed fetch. */
+  client?: ApiClient;
+  /** Already-loaded data (tests and server rendering); skips the initial fetch. */
+  initialData?: { raw: RawData; dashboard?: ApiDashboardSummary | null };
+}
+
+export const OpsProvider: React.FC<OpsProviderProps> = ({ children, client = api, initialData }) => {
+  const [local, setLocal] = useState<LocalState>(() => loadLocalState());
+  const [raw, setRaw] = useState<RawData | null>(initialData?.raw ?? null);
+  const [dashboard, setDashboard] = useState<ApiDashboardSummary | null>(initialData?.dashboard ?? null);
+  const [dashboardError, setDashboardError] = useState<string | null>(null);
+  const [loadStatus, setLoadStatus] = useState<LoadStatus>(initialData ? 'ready' : 'loading');
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [isSaving, setIsSaving] = useState(false);
+  const savingRef = useRef(false);
   const [activeRoute, setActiveRoute] = useState<NavRoute>('dashboard');
   const [globalSearch, setGlobalSearch] = useState('');
   const [toast, setToast] = useState<ToastMessage | null>(null);
 
   useEffect(() => {
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      localStorage.setItem(LOCAL_KEY, JSON.stringify(local));
     } catch {
       // Ignore quota errors
     }
-  }, [state]);
+  }, [local]);
 
   useEffect(() => {
     if (!toast) return;
-    const timer = window.setTimeout(() => setToast(null), 3600);
+    const timer = window.setTimeout(() => setToast(null), toast.tone === 'error' ? 6000 : 3600);
     return () => window.clearTimeout(timer);
   }, [toast]);
 
-  const showToast = (text: string, tone: ToastMessage['tone'] = 'success') => {
+  const showToast = useCallback((text: string, tone: ToastMessage['tone'] = 'success') => {
     setToast({ id: Date.now(), text, tone });
-  };
+  }, []);
 
-  const pushActivity = (
-    prev: AppState,
-    entry: Omit<ActivityLog, 'id' | 'timestamp'>
-  ): ActivityLog[] => {
-    const newItem: ActivityLog = {
-      ...entry,
-      id: `act-${Date.now()}`,
-      timestamp: 'Just now',
-    };
-    return [newItem, ...prev.activities].slice(0, 12);
-  };
+  // ------------------------------------------------------------------ loading
 
-  const activeMonthMeta = MONTHS[state.activeMonth];
+  const fetchDashboard = useCallback(async () => {
+    try {
+      setDashboard(await ops.loadDashboard(client));
+      setDashboardError(null);
+    } catch (err) {
+      setDashboardError(describeError(err));
+    }
+  }, [client]);
+
+  /** Reloads all data. Throws on failure so callers can decide how to report it. */
+  const refresh = useCallback(async () => {
+    const [data] = await Promise.all([ops.loadRawData(client), fetchDashboard()]);
+    setRaw(data);
+  }, [client, fetchDashboard]);
+
+  const reload = useCallback(async () => {
+    setLoadStatus((s) => (s === 'ready' ? s : 'loading'));
+    try {
+      await refresh();
+      setLoadStatus('ready');
+      setLoadError(null);
+    } catch (err) {
+      setLoadError(describeError(err));
+      setLoadStatus((s) => (s === 'ready' ? s : 'error'));
+      if (raw) showToast(`Could not refresh data: ${describeError(err)}`, 'error');
+    }
+  }, [refresh, raw, showToast]);
+
+  useEffect(() => {
+    if (initialData) return;
+    void reload();
+    // Load once on mount; later loads happen after each save or on Retry.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // ------------------------------------------------------------- derivations
+
+  const directory = useMemo(() => (raw ? buildDirectory(raw) : EMPTY_DIRECTORY), [raw]);
+  const engineLeaves = useMemo(() => splitLeavesForEngine(directory.leaves), [directory.leaves]);
+
+  const baseMatrices = useMemo(() => {
+    const result = {} as Record<MonthKey, Record<string, ShiftCode[]>>;
+    MONTH_LIST.forEach((m) => {
+      result[m] = generateMonthMatrix(m, directory.employees, engineLeaves, directory.holidays, local.rules);
+    });
+    return result;
+  }, [directory.employees, directory.holidays, engineLeaves, local.rules]);
+
+  const rosters = useMemo(() => {
+    const result = {} as AppState['rosters'];
+    MONTH_LIST.forEach((m) => {
+      result[m] = { ...local.rosterMeta[m], matrix: applyOverrides(baseMatrices[m], local.overrides[m]) };
+    });
+    return result;
+  }, [baseMatrices, local.rosterMeta, local.overrides]);
+
+  const state: AppState = useMemo(
+    () => ({
+      activeMonth: local.activeMonth,
+      employees: directory.employees,
+      brands: directory.brands,
+      pods: directory.pods,
+      processes: directory.processes,
+      leaves: directory.leaves,
+      holidays: directory.holidays,
+      rules: local.rules,
+      rosters,
+      backupAssignments: local.backupAssignments,
+      resolvedConflictIds: local.resolvedConflictIds,
+      activities: local.activities,
+      settings: local.settings,
+    }),
+    [directory, local, rosters],
+  );
+
+  // "Today" is the backend's business date when known, else the browser's.
+  // The month's hardcoded reference day is only used for months that are not
+  // the current one.
+  const today = dashboard?.as_of ?? todayIso();
+  const activeMonthMeta = useMemo(() => {
+    const meta = MONTHS[state.activeMonth];
+    return today.slice(0, 7) === state.activeMonth
+      ? { ...meta, referenceDay: Number(today.slice(8, 10)) }
+      : meta;
+  }, [state.activeMonth, today]);
   const activeRoster = state.rosters[state.activeMonth];
 
   const conflicts = useMemo(
@@ -191,31 +326,28 @@ export const OpsProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         activeRoster.matrix,
         state.employees,
         state.brands,
-        state.leaves,
+        engineLeaves,
         state.rules,
         state.resolvedConflictIds,
-        state.backupAssignments
+        state.backupAssignments,
       ),
     [
       state.activeMonth,
       activeRoster.matrix,
       state.employees,
       state.brands,
-      state.leaves,
+      engineLeaves,
       state.rules,
       state.resolvedConflictIds,
       state.backupAssignments,
-    ]
+    ],
   );
 
-  const unresolvedConflicts = useMemo(
-    () => conflicts.filter((c) => !c.resolved),
-    [conflicts]
-  );
+  const unresolvedConflicts = useMemo(() => conflicts.filter((c) => !c.resolved), [conflicts]);
 
   const summary = useMemo(
     () => computeRosterSummary(activeRoster.matrix, state.employees, state.brands, conflicts),
-    [activeRoster.matrix, state.employees, state.brands, conflicts]
+    [activeRoster.matrix, state.employees, state.brands, conflicts],
   );
 
   const brandCoverage = useMemo(
@@ -226,58 +358,73 @@ export const OpsProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         state.employees,
         activeRoster.matrix,
         state.holidays,
-        state.backupAssignments
+        state.backupAssignments,
       ),
-    [
-      state.activeMonth,
-      state.brands,
-      state.employees,
-      activeRoster.matrix,
-      state.holidays,
-      state.backupAssignments,
-    ]
+    [state.activeMonth, state.brands, state.employees, activeRoster.matrix, state.holidays, state.backupAssignments],
   );
 
   const weeklyTrend = useMemo(
-    () => computeWeeklyTrend(state.activeMonth, state.employees, activeRoster.matrix),
-    [state.activeMonth, state.employees, activeRoster.matrix]
+    () => computeWeeklyTrend(state.activeMonth, state.employees, activeRoster.matrix, activeMonthMeta.referenceDay),
+    [state.activeMonth, state.employees, activeRoster.matrix, activeMonthMeta.referenceDay],
   );
 
+  // ------------------------------------------------------ local roster actions
+
+  const pushActivity = (prev: LocalState, entry: Omit<ActivityLog, 'id' | 'timestamp'>): ActivityLog[] => {
+    const newItem: ActivityLog = {
+      ...entry,
+      id: `act-${Date.now()}`,
+      timestamp: new Date().toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }),
+    };
+    return [newItem, ...prev.activities].slice(0, 12);
+  };
+
+  const addActivity = (entry: Omit<ActivityLog, 'id' | 'timestamp'>) =>
+    setLocal((prev) => ({ ...prev, activities: pushActivity(prev, entry) }));
+
+  const clearOverrides = (months: MonthKey[]) => {
+    if (!months.length) return;
+    setLocal((prev) => {
+      const overrides = { ...prev.overrides };
+      months.forEach((m) => delete overrides[m]);
+      return { ...prev, overrides };
+    });
+  };
+
+  const setOverride = (prev: LocalState, month: MonthKey, employeeId: string, dayIndex: number, code: ShiftCode) => ({
+    ...prev.overrides,
+    [month]: {
+      ...(prev.overrides[month] ?? {}),
+      [employeeId]: { ...(prev.overrides[month]?.[employeeId] ?? {}), [dayIndex]: code },
+    },
+  });
+
   const setActiveMonth = (month: MonthKey) => {
-    setState((prev) => ({ ...prev, activeMonth: month }));
+    setLocal((prev) => ({ ...prev, activeMonth: month }));
   };
 
   const regenerateRoster = (monthArg?: MonthKey) => {
     const target = monthArg ?? state.activeMonth;
-    setState((prev) => {
-      const nextMatrix = generateMonthMatrix(
-        target,
-        prev.employees,
-        prev.leaves,
-        prev.holidays,
-        prev.rules
-      );
-      const current = prev.rosters[target];
-      const nextVersion = current.version + 1;
-      let shiftCount = 0;
-      Object.values(nextMatrix).forEach((row) =>
-        row.forEach((c) => {
-          if (c === 'W') shiftCount++;
-        })
-      );
+    let shiftCount = 0;
+    Object.values(baseMatrices[target]).forEach((row) =>
+      row.forEach((c) => {
+        if (c === 'W') shiftCount++;
+      }),
+    );
+    setLocal((prev) => {
+      const nextVersion = prev.rosterMeta[target].version + 1;
+      const overrides = { ...prev.overrides };
+      delete overrides[target];
       return {
         ...prev,
         activeMonth: target,
-        rosters: {
-          ...prev.rosters,
+        overrides,
+        rosterMeta: {
+          ...prev.rosterMeta,
           [target]: {
             status: 'DRAFT',
             version: nextVersion,
-            matrix: nextMatrix,
-            lastGeneratedAt: new Date().toLocaleTimeString([], {
-              hour: '2-digit',
-              minute: '2-digit',
-            }),
+            lastGeneratedAt: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
             generatedBy: prev.settings.managerName,
           },
         },
@@ -293,21 +440,15 @@ export const OpsProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const publishRoster = (monthArg?: MonthKey) => {
     const target = monthArg ?? state.activeMonth;
-    setState((prev) => {
-      const current = prev.rosters[target];
+    setLocal((prev) => {
+      const current = prev.rosterMeta[target];
       return {
         ...prev,
-        rosters: {
-          ...prev.rosters,
-          [target]: {
-            ...current,
-            status: 'PUBLISHED',
-          },
-        },
+        rosterMeta: { ...prev.rosterMeta, [target]: { ...current, status: 'PUBLISHED' } },
         activities: pushActivity(prev, {
           icon: 'verified',
           highlight: `${MONTHS[target].shortLabel} ${MONTHS[target].year} v${current.version}`,
-          detail: `published for all ${prev.pods.length} operational pods`,
+          detail: `published for all ${state.pods.length} operational pods`,
         }),
       };
     });
@@ -315,85 +456,41 @@ export const OpsProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const cycleCellStatus = (employeeId: string, dayIndex: number) => {
-    setState((prev) => {
-      const month = prev.activeMonth;
-      const currentRow = [...(prev.rosters[month].matrix[employeeId] || [])];
-      const cur = currentRow[dayIndex] || 'W';
-      const next = STATUS_CYCLE[(STATUS_CYCLE.indexOf(cur) + 1) % STATUS_CYCLE.length];
-      currentRow[dayIndex] = next;
-      return {
-        ...prev,
-        rosters: {
-          ...prev.rosters,
-          [month]: {
-            ...prev.rosters[month],
-            status: 'DRAFT',
-            matrix: {
-              ...prev.rosters[month].matrix,
-              [employeeId]: currentRow,
-            },
-          },
-        },
-      };
-    });
+    const month = state.activeMonth;
+    const cur = rosters[month].matrix[employeeId]?.[dayIndex] || 'W';
+    const next = STATUS_CYCLE[(STATUS_CYCLE.indexOf(cur) + 1) % STATUS_CYCLE.length];
+    setLocal((prev) => ({
+      ...prev,
+      overrides: setOverride(prev, month, employeeId, dayIndex, next),
+      rosterMeta: { ...prev.rosterMeta, [month]: { ...prev.rosterMeta[month], status: 'DRAFT' } },
+    }));
   };
 
   const setCellStatus = (employeeId: string, dayIndex: number, code: ShiftCode) => {
-    setState((prev) => {
-      const month = prev.activeMonth;
-      const currentRow = [...(prev.rosters[month].matrix[employeeId] || [])];
-      currentRow[dayIndex] = code;
-      return {
-        ...prev,
-        rosters: {
-          ...prev.rosters,
-          [month]: {
-            ...prev.rosters[month],
-            status: 'DRAFT',
-            matrix: {
-              ...prev.rosters[month].matrix,
-              [employeeId]: currentRow,
-            },
-          },
-        },
-      };
-    });
+    const month = state.activeMonth;
+    setLocal((prev) => ({
+      ...prev,
+      overrides: setOverride(prev, month, employeeId, dayIndex, code),
+      rosterMeta: { ...prev.rosterMeta, [month]: { ...prev.rosterMeta[month], status: 'DRAFT' } },
+    }));
   };
 
   const assignSuggestedBackup = (conflict: ConflictItem) => {
-    setState((prev) => {
+    setLocal((prev) => {
       const month = conflict.month;
-      const roster = prev.rosters[month];
-      const backupRow = [...(roster.matrix[conflict.suggestedBackupId] || [])];
+      let overrides = prev.overrides;
       conflict.days.forEach((d) => {
-        if (d >= 1 && d <= backupRow.length) {
-          backupRow[d - 1] = 'W';
-        }
+        overrides = setOverride({ ...prev, overrides }, month, conflict.suggestedBackupId, d - 1, 'W');
       });
-
       const existingBrandBackups = prev.backupAssignments[conflict.brandName] || [];
       return {
         ...prev,
-        rosters: {
-          ...prev.rosters,
-          [month]: {
-            ...roster,
-            matrix: {
-              ...roster.matrix,
-              [conflict.suggestedBackupId]: backupRow,
-            },
-          },
-        },
+        overrides,
         backupAssignments: {
           ...prev.backupAssignments,
           [conflict.brandName]: [
             ...existingBrandBackups,
-            {
-              employeeId: conflict.suggestedBackupId,
-              month,
-              days: conflict.days,
-              brandName: conflict.brandName,
-            },
+            { employeeId: conflict.suggestedBackupId, month, days: conflict.days, brandName: conflict.brandName },
           ],
         },
         resolvedConflictIds: prev.resolvedConflictIds.includes(conflict.id)
@@ -406,14 +503,11 @@ export const OpsProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         }),
       };
     });
-    showToast(
-      `Assigned ${conflict.suggestedBackupName} to cover ${conflict.brandName}.`,
-      'success'
-    );
+    showToast(`Assigned ${conflict.suggestedBackupName} to cover ${conflict.brandName}.`, 'success');
   };
 
   const resolveConflict = (conflictId: string) => {
-    setState((prev) => ({
+    setLocal((prev) => ({
       ...prev,
       resolvedConflictIds: prev.resolvedConflictIds.includes(conflictId)
         ? prev.resolvedConflictIds
@@ -423,250 +517,194 @@ export const OpsProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const exportActiveCsv = () => {
-    exportRosterToCsv(
-      state.activeMonth,
-      state.employees,
-      activeRoster.matrix,
-      state.settings.includeProcessesInCsv
-    );
+    exportRosterToCsv(state.activeMonth, state.employees, activeRoster.matrix, state.settings.includeProcessesInCsv);
     showToast(`Exported ${MONTHS[state.activeMonth].label} CSV.`, 'info');
   };
 
-  const addEmployee = (empData: Omit<Employee, 'id'>) => {
-    setState((prev) => {
-      const maxNum = prev.employees.reduce((max, e) => {
-        const n = parseInt(e.id.replace('DS-', ''), 10);
-        return Number.isNaN(n) ? max : Math.max(max, n);
-      }, 1032);
-      const newEmp: Employee = { ...empData, id: `DS-${maxNum + 1}` };
-      const nextEmployees = [...prev.employees, newEmp];
-      const nextRosters = { ...prev.rosters };
-      (['2026-11', '2026-12', '2027-01'] as MonthKey[]).forEach((m) => {
-        const generated = generateMonthMatrix(m, [newEmp], prev.leaves, prev.holidays, prev.rules);
-        nextRosters[m] = {
-          ...nextRosters[m],
-          matrix: {
-            ...nextRosters[m].matrix,
-            [newEmp.id]: generated[newEmp.id],
-          },
-        };
-      });
-      return {
-        ...prev,
-        employees: nextEmployees,
-        rosters: nextRosters,
-        activities: pushActivity(prev, {
-          icon: 'user',
-          highlight: newEmp.name,
-          detail: `added to ${newEmp.pod} (${newEmp.brand})`,
-        }),
-      };
-    });
-    showToast(`Added ${empData.name} to the roster.`, 'success');
+  // ------------------------------------------------------------ API mutations
+
+  /**
+   * Runs one save: blocks double submits, reloads afterwards (also after a
+   * failure, since a multi-step save may have partly succeeded) and reports
+   * the outcome in a toast.
+   */
+  const mutate = async (
+    run: (data: RawData) => Promise<string[] | void>,
+    success: string,
+    after?: () => void,
+  ): Promise<boolean> => {
+    if (savingRef.current) {
+      showToast('Still saving the previous change. Please wait.', 'info');
+      return false;
+    }
+    if (!raw) {
+      showToast('Data is not loaded yet.', 'warning');
+      return false;
+    }
+    savingRef.current = true;
+    setIsSaving(true);
+    try {
+      const warnings = (await run(raw)) || [];
+      after?.();
+      try {
+        await refresh();
+      } catch (err) {
+        showToast(`Saved, but reloading failed: ${describeError(err)}`, 'warning');
+        return true;
+      }
+      showToast(warnings.length ? `${success} ${warnings.join(' ')}` : success, warnings.length ? 'warning' : 'success');
+      return true;
+    } catch (err) {
+      showToast(describeError(err), 'error');
+      try {
+        await refresh();
+      } catch {
+        // Keep showing the last loaded data; the error toast is already up.
+      }
+      return false;
+    } finally {
+      savingRef.current = false;
+      setIsSaving(false);
+    }
   };
+
+  const addEmployee = (empData: Omit<Employee, 'id'>) =>
+    mutate(
+      async (data) => {
+        const { code, warnings } = await ops.createEmployee(client, data, empData);
+        addActivity({ icon: 'user', highlight: empData.name, detail: `added to ${empData.pod} (${code})` });
+        return warnings;
+      },
+      `Added ${empData.name} to the roster.`,
+    );
 
   const updateEmployee = (updated: Employee) => {
-    setState((prev) => ({
-      ...prev,
-      employees: prev.employees.map((e) => (e.id === updated.id ? updated : e)),
-    }));
-    showToast(`Updated ${updated.name}.`, 'success');
+    const prev = state.employees.find((e) => e.id === updated.id);
+    if (!prev) {
+      showToast('That employee no longer exists. Data was refreshed.', 'warning');
+      void reload();
+      return Promise.resolve(false);
+    }
+    return mutate((data) => ops.updateEmployee(client, data, prev, updated), `Updated ${updated.name}.`);
   };
 
-  const addBrand = (brandData: Omit<Brand, 'id'>) => {
-    setState((prev) => {
-      const newBrand: Brand = { ...brandData, id: `br-${Date.now()}` };
-      return {
-        ...prev,
-        brands: [...prev.brands, newBrand],
-        activities: pushActivity(prev, {
-          icon: 'sparkles',
-          highlight: newBrand.name,
-          detail: `onboarded to ${newBrand.pod} (${newBrand.staffingModel})`,
-        }),
-      };
-    });
-    showToast(`Added brand ${brandData.name}.`, 'success');
-  };
+  const addBrand = (brandData: Omit<Brand, 'id'>) =>
+    mutate(
+      async (data) => {
+        await ops.createBrand(client, data, brandData);
+        addActivity({ icon: 'sparkles', highlight: brandData.name, detail: `onboarded to ${brandData.pod}` });
+        return ['Its processes and calendar cannot be added from the app yet, so it starts unstaffed.'];
+      },
+      `Added brand ${brandData.name}.`,
+    );
 
   const updateBrand = (updated: Brand) => {
-    setState((prev) => ({
-      ...prev,
-      brands: prev.brands.map((b) => (b.id === updated.id ? updated : b)),
-    }));
-    showToast(`Updated ${updated.name}.`, 'success');
+    const prev = state.brands.find((b) => b.id === updated.id);
+    if (!prev) {
+      showToast('That brand no longer exists. Data was refreshed.', 'warning');
+      void reload();
+      return Promise.resolve(false);
+    }
+    return mutate(async (data) => {
+      await ops.updateBrand(client, data, prev, updated);
+    }, `Updated ${updated.name}.`);
   };
 
-  const addLeave = (leaveData: Omit<LeaveRequest, 'id' | 'requestedOn'>) => {
-    setState((prev) => {
-      const newLeave: LeaveRequest = {
-        ...leaveData,
-        id: `lv-${Date.now()}`,
-        requestedOn: new Date().toISOString().slice(0, 10),
-      };
-      const nextLeaves = [newLeave, ...prev.leaves];
-      const nextRosters = { ...prev.rosters };
-      if (newLeave.status === 'Approved') {
-        const m = newLeave.month;
-        const row = [...(nextRosters[m].matrix[newLeave.employeeId] || [])];
-        newLeave.days.forEach((d) => {
-          if (d >= 1 && d <= row.length) row[d - 1] = 'L';
-        });
-        nextRosters[m] = {
-          ...nextRosters[m],
-          matrix: { ...nextRosters[m].matrix, [newLeave.employeeId]: row },
-        };
-      }
-      const emp = prev.employees.find((e) => e.id === newLeave.employeeId);
-      return {
-        ...prev,
-        leaves: nextLeaves,
-        rosters: nextRosters,
-        activities: pushActivity(prev, {
+  const addLeave = (leaveData: Omit<LeaveRequest, 'id' | 'requestedOn'>) =>
+    mutate(
+      async (data) => {
+        const created = await ops.createLeave(client, data, leaveData);
+        const emp = state.employees.find((e) => e.id === leaveData.employeeId);
+        addActivity({
           icon: 'event_busy',
-          highlight: emp ? emp.name : newLeave.employeeId,
-          detail: `${newLeave.status.toLowerCase()} leave for ${MONTHS[newLeave.month].shortLabel} ${newLeave.days.join(', ')}`,
-        }),
-      };
-    });
-    showToast('Leave request logged.', 'success');
-  };
+          highlight: emp ? emp.name : leaveData.employeeId,
+          detail: `${leaveData.status.toLowerCase()} leave logged (${created.start_date} to ${created.end_date})`,
+        });
+      },
+      'Leave request saved.',
+      // Matches the previous behaviour: the affected month is regenerated.
+      () => {
+        if (leaveData.status === 'Approved') {
+          clearOverrides(monthsTouched([dateInMonth(leaveData.month, Math.min(...leaveData.days))]));
+        }
+      },
+    );
 
   const updateLeaveStatus = (leaveId: string, status: LeaveRequest['status']) => {
-    setState((prev) => {
-      const nextLeaves = prev.leaves.map((lv) => (lv.id === leaveId ? { ...lv, status } : lv));
-      const target = prev.leaves.find((lv) => lv.id === leaveId);
-      if (!target) return { ...prev, leaves: nextLeaves };
-      const m = target.month;
-      const nextMatrix = generateMonthMatrix(m, prev.employees, nextLeaves, prev.holidays, prev.rules);
-      const emp = prev.employees.find((e) => e.id === target.employeeId);
-      return {
-        ...prev,
-        leaves: nextLeaves,
-        rosters: {
-          ...prev.rosters,
-          [m]: {
-            ...prev.rosters[m],
-            matrix: nextMatrix,
-          },
-        },
-        activities: pushActivity(prev, {
+    const target = state.leaves.find((lv) => lv.id === leaveId);
+    if (!target) return Promise.resolve(false);
+    return mutate(
+      async () => {
+        await ops.setLeaveStatus(client, target, status);
+        const emp = state.employees.find((e) => e.id === target.employeeId);
+        addActivity({
           icon: 'event_busy',
           highlight: emp ? emp.name : target.employeeId,
           detail: `leave marked ${status}`,
-        }),
-      };
-    });
-    showToast(`Leave marked as ${status}. Roster synced.`, 'info');
+        });
+      },
+      `Leave marked as ${status}. Roster synced.`,
+      () => clearOverrides(monthsTouched([target.startDate ?? '', target.endDate ?? ''])),
+    );
   };
 
   const addHoliday = (holData: Omit<Holiday, 'id'>) => {
-    setState((prev) => {
-      const newHol: Holiday = { ...holData, id: `hol-${Date.now()}` };
-      const nextHolidays = [...prev.holidays, newHol];
-      const nextMatrix = generateMonthMatrix(
-        newHol.month,
-        prev.employees,
-        prev.leaves,
-        nextHolidays,
-        prev.rules
-      );
-      return {
-        ...prev,
-        holidays: nextHolidays,
-        rosters: {
-          ...prev.rosters,
-          [newHol.month]: { ...prev.rosters[newHol.month], matrix: nextMatrix },
-        },
-        activities: pushActivity(prev, {
-          icon: 'event_busy',
-          highlight: `${newHol.name} (${newHol.day} ${MONTHS[newHol.month].shortLabel})`,
-          detail: `applied to ${newHol.appliesTo.length} calendar model(s)`,
-        }),
-      };
-    });
-    showToast(`Holiday "${holData.name}" added and synced to roster.`, 'success');
+    const date = holData.date ?? dateInMonth(holData.month, holData.day);
+    return mutate(
+      async () => {
+        await ops.createHoliday(client, { name: holData.name, date });
+        addActivity({ icon: 'event_busy', highlight: `${holData.name} (${date})`, detail: 'added to the holiday calendar' });
+      },
+      `Holiday "${holData.name}" added and synced to roster.`,
+      () => clearOverrides(monthsTouched([date])),
+    );
   };
 
   const deleteHoliday = (holidayId: string) => {
-    setState((prev) => {
-      const target = prev.holidays.find((h) => h.id === holidayId);
-      const nextHolidays = prev.holidays.filter((h) => h.id !== holidayId);
-      if (!target) return { ...prev, holidays: nextHolidays };
-      const nextMatrix = generateMonthMatrix(
-        target.month,
-        prev.employees,
-        prev.leaves,
-        nextHolidays,
-        prev.rules
-      );
-      return {
-        ...prev,
-        holidays: nextHolidays,
-        rosters: {
-          ...prev.rosters,
-          [target.month]: { ...prev.rosters[target.month], matrix: nextMatrix },
-        },
-      };
-    });
-    showToast('Holiday removed and roster updated.', 'info');
+    const target = state.holidays.find((h) => h.id === holidayId);
+    if (!target) return Promise.resolve(false);
+    return mutate(
+      async () => {
+        await ops.deleteHoliday(client, target);
+      },
+      'Holiday removed and roster updated.',
+      () => clearOverrides(monthsTouched([target.date ?? ''])),
+    );
   };
 
-  const toggleHolidayModel = (holidayId: string, model: Holiday['appliesTo'][number]) => {
-    setState((prev) => {
-      const target = prev.holidays.find((h) => h.id === holidayId);
-      if (!target) return prev;
-      const has = target.appliesTo.includes(model);
-      const nextModels = has
-        ? target.appliesTo.filter((m) => m !== model)
-        : [...target.appliesTo, model];
-      const nextHolidays = prev.holidays.map((h) =>
-        h.id === holidayId ? { ...h, appliesTo: nextModels } : h
-      );
-      const nextMatrix = generateMonthMatrix(
-        target.month,
-        prev.employees,
-        prev.leaves,
-        nextHolidays,
-        prev.rules
-      );
-      return {
-        ...prev,
-        holidays: nextHolidays,
-        rosters: {
-          ...prev.rosters,
-          [target.month]: { ...prev.rosters[target.month], matrix: nextMatrix },
-        },
-      };
-    });
+  const toggleHolidayModel = () => {
+    // Which calendars close on a holiday is a database rule (every calendar
+    // except 365-day), not a per-holiday setting, so it cannot be toggled here.
+    showToast('Holiday closures follow each brand calendar type in the database and cannot be changed per holiday yet.', 'info');
   };
+
+  // ------------------------------------------------------- local settings
 
   const toggleRule = (ruleId: string) => {
-    setState((prev) => ({
+    setLocal((prev) => ({
       ...prev,
       rules: prev.rules.map((r) => (r.id === ruleId ? { ...r, enabled: !r.enabled } : r)),
     }));
   };
 
   const updateRuleThreshold = (ruleId: string, value: number) => {
-    setState((prev) => ({
+    setLocal((prev) => ({
       ...prev,
       rules: prev.rules.map((r) => (r.id === ruleId ? { ...r, thresholdValue: value } : r)),
     }));
   };
 
   const updateSettings = (partial: Partial<WorkspaceSettings>) => {
-    setState((prev) => ({
-      ...prev,
-      settings: { ...prev.settings, ...partial },
-    }));
+    setLocal((prev) => ({ ...prev, settings: { ...prev.settings, ...partial } }));
     showToast('Workspace settings saved.', 'success');
   };
 
   const resetDemoData = () => {
-    localStorage.removeItem(STORAGE_KEY);
-    setState(buildInitialState());
-    showToast('Demo dataset restored to defaults.', 'info');
+    // Resets only what this browser stores; database records are untouched.
+    localStorage.removeItem(LOCAL_KEY);
+    setLocal(initialLocalState());
+    void reload();
+    showToast('Local roster edits and settings reset. Data reloaded from the database.', 'info');
   };
 
   return (
@@ -680,6 +718,13 @@ export const OpsProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         toast,
         dismissToast: () => setToast(null),
         showToast,
+        loadStatus,
+        loadError,
+        isSaving,
+        reload,
+        dashboard,
+        dashboardError,
+        compOffs: raw?.compOffs ?? [],
         activeMonthMeta,
         activeRoster,
         conflicts,

@@ -179,25 +179,34 @@ a production database: tests write data, even though they roll it back. The test
 remove `DATABASE_URL` from their environment, so they cannot reach the project
 configured in your shell by accident.
 
-## Frontend screens and the APIs they will use
+## Frontend screens and the APIs they use
 
-The React app still keeps its data in `localStorage` (`src/context/OpsContext.tsx`);
-nothing in the frontend calls these APIs yet. Connecting it is a later phase.
+The React app loads its data through `src/api/` (typed client in `client.ts`,
+API-to-screen adapters in `mappers.ts`, multi-step saves in `operations.ts`)
+and calls relative `/api` URLs only: the Vite dev proxy (or the Vercel rewrite)
+forwards them here. The browser never receives `DATABASE_URL` or any key.
+`localStorage` (key `datastraw_ops_local_v2`) now holds only what has no API
+yet: manual roster cell edits, roster status/version, coverage-rule toggles,
+resolved conflicts, workspace settings and the activity log.
 
-| Screen (component) | API | Notes / differences to resolve when connecting |
+| Screen (component) | API | How the screen's fields map |
 |---|---|---|
-| Dashboard (`DashboardView`) | `GET /api/dashboard/summary` | Headcount, pod distribution, brand staffing models, leaves, holidays and comp-offs are ready. Roster-based KPIs (coverage %, weekly staffing trend, conflicts) need the roster engine (Phases 6–7). |
-| Employees (`EmployeesView`) | `/api/employees`, `GET /api/employees/{id}` | The UI's single `prefOff` day is `weekly_off_rules` (several rules, FIXED/PREFERRED). The UI's `processes` / `brand` come from the employee's assignments. |
-| Brands (`BrandsView`) | `/api/brands`, `GET /api/brands/{id}` | The UI has one `calendarModel` and `minDailyStaff` per brand; the database stores them **per brand process**. `primaryOwnerId` comes from PRIMARY assignments. `slaTarget` has no column. |
-| Processes (`ProcessesView`) | `/api/processes` | `slaResponseTime` has no column. |
-| Pods (`PodsView`) | `/api/pods` | `label` and `targetHeadcount` have no columns. |
-| Assignments (`AssignmentsView`) | `/api/assignments`, `GET /api/brands/{id}` | Brand detail supplies the `brand_process_id` values. |
-| Leave Management (`LeaveManagementView`) | `/api/leaves` | The UI stores month + day numbers; the API uses `start_date`/`end_date` ranges. `coveredById` (backup suggestion) belongs to roster impact analysis (Phase 8). |
-| Holidays (`HolidaysView`) | `/api/holidays` | The UI's per-holiday `appliesTo` is decided in the database by each brand process's `calendar_type`. `region` is not modelled. |
-| Coverage Rules (`CoverageRulesView`) | none yet | Engine rule toggles have no table; day-specific minimum staffing (`coverage_requirements`) gets endpoints with the brand-process rules (Phase 5). |
-| Monthly Roster, Conflict Center, Reports | none yet | Need roster generation and conflict detection (Phases 6–9). |
-| Settings (`SettingsView`) | none | Workspace preferences stay in `localStorage`. |
-| (no screen yet) | `/api/comp-offs` | Comp-offs exist in the database and API; the UI has no screen for them yet. |
+| Dashboard (`DashboardView`) | `GET /api/dashboard/summary` | Headcount, brand staffing models, pod distribution and process count come from the summary. Roster KPIs (working today, coverage %, trend, conflicts) are computed in the browser from the generated roster until the roster API exists (Phases 6–7). "Today" is the summary's `as_of`. |
+| Employees (`EmployeesView`) | `/api/employees`, `/api/assignments`, `/api/weekly-off-rules` | `brand` = brand with most PRIMARY assignments; `processes` = all assigned processes; `backupForBrand` = first other brand with only BACKUP assignments; `prefOff` = PREFERRED rule day (else FIXED; "Not set" if none). Saving a new brand/processes creates PRIMARY assignments for the processes that brand runs and removes the PRIMARY ones on the previous brand; other brands are untouched. FIXED rules are never edited from the form. Calendar model is read-only (it follows the brand). |
+| Brands (`BrandsView`) | `/api/brands`, `GET /api/brands/{id}` | Name, pod and category are saved. Calendar (most demanding active brand process), minimum staff (highest `min_staff`), staffing model and primary owner (most PRIMARY assignments) are derived and read-only. `slaTarget` has no column and shows "—". New brands start with no brand processes: there is no endpoint to add them yet. |
+| Processes (`ProcessesView`) | `/api/processes` | Codes `RET`/`OM` display as `Retention`/`Order Mgmt`. `slaResponseTime` has no column ("—"). |
+| Pods (`PodsView`) | `/api/pods` | `label` = `focus_area`; `targetHeadcount` has no column ("—"). |
+| Assignments (`AssignmentsView`) | `/api/assignments` | Brand and backup dropdowns use the employee rules above; the Primary/Support toggle flips the roles of the employee's assignments on the shown brand. |
+| Leave Management (`LeaveManagementView`) | `/api/leaves` | The form's month + day range becomes `start_date`/`end_date`; approve/reject is `PATCH status`. TRAINING, UNAVAILABLE and CANCELLED are displayed. Overlaps return 409 `overlap`. `coveredById` belongs to roster impact analysis (Phase 8). |
+| Holidays (`HolidaysView`) | `/api/holidays` | Add and delete are saved. Which calendars close is a database rule (all but 365-day), so the per-calendar toggles are display-only; `region` has no column. |
+| Coverage Rules (`CoverageRulesView`) | none yet | Engine rule toggles stay in `localStorage`. |
+| Monthly Roster, Conflict Center, Reports | none yet | Generated in the browser from API data (Phases 6–9 move this to the backend). |
+| Settings (`SettingsView`) | none | Workspace preferences stay in `localStorage`. "Reset Local Roster Data" clears only that; database records are untouched. |
+| (no screen yet) | `/api/comp-offs` | Loaded and available in the app context and client; no screen exists for them yet. |
+
+Frontend tests: `npm test` (unit and screen-render tests). With a backend
+running on a **disposable** seeded database, `API_INTEGRATION_URL=http://127.0.0.1:8000 npm test`
+also runs the end-to-end tests, which create records and delete them again.
 
 ## How it is deployed
 

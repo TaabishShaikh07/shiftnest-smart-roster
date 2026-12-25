@@ -1,4 +1,8 @@
-@import "tailwindcss";
+/* Scan only the frontend for class names. Without this, Tailwind also scans
+   backend/ and supabase/ files and emits unused utilities. */
+@import "tailwindcss" source(none);
+@source "../index.html";
+@source "./";
 
 @theme {
   /* Colors from Stitch design system */

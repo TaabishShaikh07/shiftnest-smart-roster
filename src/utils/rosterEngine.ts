@@ -302,6 +302,8 @@ export interface BrandCoverageRow {
   staffCount: number;
   coveragePct: number;
   gapDays: number;
+  operatingDays: number;
+  coveredDays: number;
   status: 'Optimal' | 'Warning' | 'Gap';
 }
 
@@ -356,6 +358,8 @@ export function computeBrandCoverage(
       staffCount,
       coveragePct,
       gapDays,
+      operatingDays,
+      coveredDays,
       status,
     };
   });
@@ -372,13 +376,14 @@ export interface WeeklyTrendPoint {
 export function computeWeeklyTrend(
   month: MonthKey,
   employees: Employee[],
-  matrix: Record<string, ShiftCode[]>
+  matrix: Record<string, ShiftCode[]>,
+  referenceDay: number = MONTHS[month].referenceDay
 ): WeeklyTrendPoint[] {
   const meta = MONTHS[month];
   // Show a Monday–Sunday week containing referenceDay
-  const refDow = getDayOfWeek(month, meta.referenceDay); // 0=Sun..6=Sat
+  const refDow = getDayOfWeek(month, referenceDay); // 0=Sun..6=Sat
   const offsetToMon = refDow === 0 ? -6 : 1 - refDow;
-  const monday = Math.max(1, Math.min(meta.daysInMonth - 6, meta.referenceDay + offsetToMon));
+  const monday = Math.max(1, Math.min(meta.daysInMonth - 6, referenceDay + offsetToMon));
 
   const points: WeeklyTrendPoint[] = [];
   for (let i = 0; i < 7; i++) {
@@ -396,7 +401,7 @@ export function computeWeeklyTrend(
       day: d,
       working,
       offOrLeave,
-      isCurrentDay: d === meta.referenceDay,
+      isCurrentDay: d === referenceDay,
     });
   }
   return points;

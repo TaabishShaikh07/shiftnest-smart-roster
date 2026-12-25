@@ -13,6 +13,7 @@ import {
 import { useOps } from '../context/OpsContext';
 import { CALENDAR_MODEL_LABEL, MONTH_LIST, MONTHS } from '../data/seedData';
 import { CalendarModel, LeaveRequest, MonthKey } from '../types/roster';
+import { formatHolidayDate, formatLeaveDates } from '../utils/dates';
 import { formatDayRanges } from '../utils/rosterEngine';
 import { Modal } from './Modal';
 
@@ -27,6 +28,7 @@ export const LeaveManagementView: React.FC = () => {
     addLeave,
     updateLeaveStatus,
     setActiveRoute,
+    isSaving,
   } = useOps();
   const [statusFilter, setStatusFilter] = useState<'ALL' | LeaveRequest['status']>('ALL');
   const [modalOpen, setModalOpen] = useState(false);
@@ -41,7 +43,7 @@ export const LeaveManagementView: React.FC = () => {
     reason: '',
   });
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const maxDay = MONTHS[form.month].daysInMonth;
     const s = Math.max(1, Math.min(maxDay, form.startDay));
@@ -49,7 +51,7 @@ export const LeaveManagementView: React.FC = () => {
     const days: number[] = [];
     for (let d = s; d <= end; d++) days.push(d);
 
-    addLeave({
+    const saved = await addLeave({
       employeeId: form.employeeId,
       month: form.month,
       days,
@@ -57,6 +59,7 @@ export const LeaveManagementView: React.FC = () => {
       status: form.status,
       reason: form.reason.trim() || 'Requested time off',
     });
+    if (!saved) return; // keep the form open so the input is not lost
     setModalOpen(false);
     setForm((p) => ({ ...p, reason: '' }));
   };
@@ -149,7 +152,7 @@ export const LeaveManagementView: React.FC = () => {
                       </div>
                     </td>
                     <td className="px-gutter-lg py-gutter-md font-body text-body-md text-on-surface tabular-nums whitespace-nowrap">
-                      {formatDayRanges(lv.month, lv.days)}
+                      {formatLeaveDates(lv)}
                     </td>
                     <td className="px-gutter-lg py-gutter-md font-body text-body-md text-on-surface-variant whitespace-nowrap">
                       {lv.type}
@@ -212,6 +215,13 @@ export const LeaveManagementView: React.FC = () => {
                   </tr>
                 );
               })}
+              {leaves.length === 0 && (
+                <tr>
+                  <td colSpan={7} className="px-gutter-lg py-gutter-xl text-center font-body text-body-md text-on-surface-variant">
+                    {state.leaves.length === 0 ? 'No leave requests recorded yet.' : 'No leave requests match this filter.'}
+                  </td>
+                </tr>
+              )}
             </tbody>
           </table>
         </div>
@@ -324,9 +334,10 @@ export const LeaveManagementView: React.FC = () => {
             </button>
             <button
               type="submit"
-              className="px-gutter-lg py-gutter-sm rounded bg-primary-container text-on-primary-container font-label text-label-md cursor-pointer"
+              disabled={isSaving}
+              className="px-gutter-lg py-gutter-sm rounded bg-primary-container text-on-primary-container font-label text-label-md cursor-pointer disabled:opacity-60 disabled:cursor-wait"
             >
-              Save Leave
+              {isSaving ? 'Saving…' : 'Save Leave'}
             </button>
           </div>
         </form>
@@ -339,22 +350,23 @@ export const LeaveManagementView: React.FC = () => {
 // HOLIDAYS VIEW
 // ------------------------------------------------------------
 export const HolidaysView: React.FC = () => {
-  const { state, addHoliday, deleteHoliday, toggleHolidayModel } = useOps();
+  const { state, addHoliday, deleteHoliday, toggleHolidayModel, isSaving } = useOps();
   const [modalOpen, setModalOpen] = useState(false);
   const [form, setForm] = useState({
     name: '',
     month: state.activeMonth as MonthKey,
     day: 25,
-    region: 'National',
+    region: '',
     appliesTo: ['DAILY_EX_HOL', 'MON_SAT_EX_HOL'] as CalendarModel[],
   });
 
   const models: CalendarModel[] = ['365', 'DAILY_EX_HOL', 'MON_SAT_EX_HOL'];
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!form.name.trim()) return;
-    addHoliday({ ...form, name: form.name.trim() });
+    const saved = await addHoliday({ ...form, name: form.name.trim() });
+    if (!saved) return;
     setModalOpen(false);
     setForm((f) => ({ ...f, name: '' }));
   };
@@ -406,10 +418,10 @@ export const HolidaysView: React.FC = () => {
                     {hol.name}
                   </td>
                   <td className="px-gutter-lg py-gutter-md font-mono text-mono-sm text-on-surface-variant tabular-nums whitespace-nowrap">
-                    {hol.day} {MONTHS[hol.month].label}
+                    {formatHolidayDate(hol)}
                   </td>
                   <td className="px-gutter-lg py-gutter-md font-body text-body-md text-on-surface-variant whitespace-nowrap">
-                    {hol.region}
+                    {hol.region || '—'}
                   </td>
                   {models.map((m) => {
                     const active = hol.appliesTo.includes(m);
@@ -441,6 +453,13 @@ export const HolidaysView: React.FC = () => {
                   </td>
                 </tr>
               ))}
+              {state.holidays.length === 0 && (
+                <tr>
+                  <td colSpan={7} className="px-gutter-lg py-gutter-xl text-center font-body text-body-md text-on-surface-variant">
+                    No holidays recorded yet.
+                  </td>
+                </tr>
+              )}
             </tbody>
           </table>
         </div>
@@ -490,8 +509,11 @@ export const HolidaysView: React.FC = () => {
             <input
               type="text"
               value={form.region}
+              placeholder="Not stored in the database yet"
               onChange={(e) => setForm({ ...form, region: e.target.value })}
-              className="px-3 py-2 rounded border border-outline-variant bg-surface font-body text-body-md text-on-surface"
+              disabled
+              title="Holiday regions are not stored in the database yet"
+              className="px-3 py-2 rounded border border-outline-variant bg-surface font-body text-body-md text-on-surface disabled:opacity-60"
             />
           </label>
           <div className="flex justify-end gap-gutter-sm pt-2">
@@ -504,9 +526,10 @@ export const HolidaysView: React.FC = () => {
             </button>
             <button
               type="submit"
-              className="px-gutter-lg py-gutter-sm rounded bg-primary-container text-on-primary-container font-label text-label-md cursor-pointer"
+              disabled={isSaving}
+              className="px-gutter-lg py-gutter-sm rounded bg-primary-container text-on-primary-container font-label text-label-md cursor-pointer disabled:opacity-60 disabled:cursor-wait"
             >
-              Save Holiday
+              {isSaving ? 'Saving…' : 'Save Holiday'}
             </button>
           </div>
         </form>
@@ -864,18 +887,24 @@ export const ReportsView: React.FC = () => {
               {brandCoverage.map((r) => (
                 <tr key={r.brand.id} className="hover:bg-surface-container-low">
                   <td className="px-gutter-lg py-gutter-md font-body text-body-md text-on-surface font-medium">{r.brand.name}</td>
-                  <td className="px-gutter-lg py-gutter-md font-mono text-mono-sm text-on-surface-variant tabular-nums">{r.brand.slaTarget}%</td>
+                  <td className="px-gutter-lg py-gutter-md font-mono text-mono-sm text-on-surface-variant tabular-nums">{r.brand.slaTarget === null ? '—' : `${r.brand.slaTarget}%`}</td>
                   <td className="px-gutter-lg py-gutter-md font-mono text-mono-sm text-on-surface tabular-nums">{r.coveragePct}%</td>
                   <td className="px-gutter-lg py-gutter-md font-mono text-mono-sm text-on-surface tabular-nums">{r.gapDays}</td>
                   <td className="px-gutter-lg py-gutter-md">
                     <span
                       className={`inline-flex px-2.5 py-0.5 rounded-full font-label text-label-sm ${
-                        r.coveragePct >= r.brand.slaTarget
+                        r.brand.slaTarget === null
+                          ? 'bg-surface-container text-on-surface-variant'
+                          : r.coveragePct >= r.brand.slaTarget
                           ? 'bg-success-container text-on-success-container'
                           : 'bg-error-container text-on-error-container'
                       }`}
                     >
-                      {r.coveragePct >= r.brand.slaTarget ? 'SLA Met' : 'Below SLA'}
+                      {r.brand.slaTarget === null
+                        ? 'No SLA set'
+                        : r.coveragePct >= r.brand.slaTarget
+                        ? 'SLA Met'
+                        : 'Below SLA'}
                     </span>
                   </td>
                 </tr>
@@ -1000,7 +1029,7 @@ export const SettingsView: React.FC = () => {
             className="inline-flex items-center gap-gutter-sm px-gutter-md py-gutter-sm rounded border border-outline-variant text-on-surface-variant hover:text-error hover:border-error/40 font-label text-label-md cursor-pointer"
           >
             <RotateCcw className="w-4 h-4" />
-            <span>Reset Demo Data</span>
+            <span>Reset Local Roster Data</span>
           </button>
 
           <button

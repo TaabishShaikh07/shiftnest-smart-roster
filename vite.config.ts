@@ -47,8 +47,9 @@ export default defineConfig(() => {
       watch: process.env.DISABLE_HMR === 'true' ? null : {},
       // Forward /api/* to the local FastAPI server (uvicorn on port 8000) so the
       // browser sees a single origin, matching the Vercel rewrite in production.
+      // API_PROXY_TARGET (a URL, not a secret) can point it at another port.
       proxy: {
-        '/api': 'http://127.0.0.1:8000',
+        '/api': process.env.API_PROXY_TARGET || 'http://127.0.0.1:8000',
       },
     },
   };

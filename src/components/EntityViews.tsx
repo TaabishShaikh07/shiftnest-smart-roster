@@ -18,7 +18,7 @@ const ALL_PROCESSES: ProcessCode[] = ['CS', 'ACC', 'NDR', 'Retention', 'Order Mg
 // EMPLOYEES DIRECTORY
 // ------------------------------------------------------------
 export const EmployeesView: React.FC = () => {
-  const { state, globalSearch, activeRoster, addEmployee, updateEmployee } = useOps();
+  const { state, globalSearch, activeRoster, addEmployee, updateEmployee, isSaving } = useOps();
   const [podFilter, setPodFilter] = useState('ALL');
   const [statusFilter, setStatusFilter] = useState<'ALL' | EmployeeStatus>('ALL');
   const [modalOpen, setModalOpen] = useState(false);
@@ -74,7 +74,7 @@ export const EmployeesView: React.FC = () => {
     setModalOpen(true);
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!form.name.trim()) return;
     const payload = {
@@ -85,12 +85,11 @@ export const EmployeesView: React.FC = () => {
         `${form.name.trim().toLowerCase().replace(/\s+/g, '.')}@datastraw.ops`,
       backupForBrand: form.backupForBrand || undefined,
     };
-    if (editing) {
-      updateEmployee({ ...editing, ...payload });
-    } else {
-      addEmployee(payload);
-    }
-    setModalOpen(false);
+    // Keep the form open (with what was typed) if the save fails.
+    const saved = editing
+      ? await updateEmployee({ ...editing, ...payload })
+      : await addEmployee(payload);
+    if (saved) setModalOpen(false);
   };
 
   const toggleProcess = (code: ProcessCode) => {
@@ -214,7 +213,7 @@ export const EmployeesView: React.FC = () => {
                       {emp.processes.join(' · ')}
                     </td>
                     <td className="px-gutter-lg py-gutter-md font-body text-body-md text-on-surface-variant whitespace-nowrap">
-                      {DAY_NAMES[emp.prefOff]}
+                      {DAY_NAMES[emp.prefOff] ?? 'Not set'}
                     </td>
                     <td className="px-gutter-lg py-gutter-md font-mono text-mono-sm text-on-surface tabular-nums">
                       {shiftCount}
@@ -245,6 +244,13 @@ export const EmployeesView: React.FC = () => {
                   </tr>
                 );
               })}
+              {filtered.length === 0 && (
+                <tr>
+                  <td colSpan={8} className="px-gutter-lg py-gutter-xl text-center font-body text-body-md text-on-surface-variant">
+                    {state.employees.length === 0 ? 'No employees recorded yet.' : 'No employees match the current filters.'}
+                  </td>
+                </tr>
+              )}
             </tbody>
           </table>
         </div>
@@ -312,6 +318,7 @@ export const EmployeesView: React.FC = () => {
                 onChange={(e) => setForm({ ...form, prefOff: Number(e.target.value) })}
                 className="px-3 py-2 rounded border border-outline-variant bg-surface font-body text-body-md text-on-surface"
               >
+                {form.prefOff < 0 && <option value={-1}>Not set</option>}
                 {DAY_NAMES.map((day, idx) => (
                   <option key={day} value={idx}>
                     {day}
@@ -324,7 +331,9 @@ export const EmployeesView: React.FC = () => {
               <select
                 value={form.model}
                 onChange={(e) => setForm({ ...form, model: e.target.value as CalendarModel })}
-                className="px-3 py-2 rounded border border-outline-variant bg-surface font-body text-body-md text-on-surface"
+                disabled
+                title="Follows the calendar of the employee's brand processes"
+                className="px-3 py-2 rounded border border-outline-variant bg-surface font-body text-body-md text-on-surface disabled:opacity-60"
               >
                 <option value="365">365-Day</option>
                 <option value="DAILY_EX_HOL">Daily ex. Hol</option>
@@ -393,9 +402,10 @@ export const EmployeesView: React.FC = () => {
             </button>
             <button
               type="submit"
-              className="px-gutter-lg py-gutter-sm rounded bg-primary-container text-on-primary-container font-label text-label-md hover:bg-primary cursor-pointer"
+              disabled={isSaving}
+              className="px-gutter-lg py-gutter-sm rounded bg-primary-container text-on-primary-container font-label text-label-md hover:bg-primary cursor-pointer disabled:opacity-60 disabled:cursor-wait"
             >
-              {editing ? 'Save Changes' : 'Add Employee'}
+              {isSaving ? 'Saving…' : editing ? 'Save Changes' : 'Add Employee'}
             </button>
           </div>
         </form>
@@ -408,7 +418,7 @@ export const EmployeesView: React.FC = () => {
 // BRANDS VIEW
 // ------------------------------------------------------------
 export const BrandsView: React.FC = () => {
-  const { state, brandCoverage, globalSearch, addBrand, updateBrand } = useOps();
+  const { state, brandCoverage, globalSearch, addBrand, updateBrand, isSaving } = useOps();
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<Brand | null>(null);
   const [form, setForm] = useState({
@@ -416,10 +426,10 @@ export const BrandsView: React.FC = () => {
     pod: state.pods[0]?.name || 'Pod Alpha',
     staffingModel: 'Single Owner' as StaffingModel,
     calendarModel: '365' as CalendarModel,
-    primaryOwnerId: state.employees[0]?.id || 'DS-1001',
-    slaTarget: 98,
+    primaryOwnerId: '',
+    slaTarget: null as number | null,
     minDailyStaff: 1,
-    category: 'Skincare',
+    category: '',
   });
 
   const openAdd = () => {
@@ -429,10 +439,10 @@ export const BrandsView: React.FC = () => {
       pod: state.pods[0]?.name || 'Pod Alpha',
       staffingModel: 'Single Owner',
       calendarModel: '365',
-      primaryOwnerId: state.employees[0]?.id || 'DS-1001',
-      slaTarget: 97,
+      primaryOwnerId: '',
+      slaTarget: null,
       minDailyStaff: 1,
-      category: 'Lifestyle',
+      category: '',
     });
     setModalOpen(true);
   };
@@ -452,12 +462,13 @@ export const BrandsView: React.FC = () => {
     setModalOpen(true);
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!form.name.trim()) return;
-    if (editing) updateBrand({ ...editing, ...form, name: form.name.trim() });
-    else addBrand({ ...form, name: form.name.trim() });
-    setModalOpen(false);
+    const saved = editing
+      ? await updateBrand({ ...editing, ...form, name: form.name.trim() })
+      : await addBrand({ ...form, name: form.name.trim() });
+    if (saved) setModalOpen(false);
   };
 
   const q = globalSearch.trim().toLowerCase();
@@ -538,7 +549,7 @@ export const BrandsView: React.FC = () => {
 
               <div className="flex items-center justify-between pt-2 border-t border-outline-variant">
                 <span className="font-label text-label-sm text-on-surface-variant tabular-nums">
-                  SLA Target {brand.slaTarget}%
+                  SLA Target {brand.slaTarget === null ? '—' : `${brand.slaTarget}%`}
                 </span>
                 <span
                   className={`inline-flex px-2.5 py-0.5 rounded-full font-label text-label-sm tabular-nums ${
@@ -604,10 +615,13 @@ export const BrandsView: React.FC = () => {
                 onChange={(e) =>
                   setForm({ ...form, staffingModel: e.target.value as StaffingModel })
                 }
-                className="px-3 py-2 rounded border border-outline-variant bg-surface font-body text-body-md text-on-surface"
+                disabled
+                title="Derived from the brand processes and assignments stored in the database"
+                className="px-3 py-2 rounded border border-outline-variant bg-surface font-body text-body-md text-on-surface disabled:opacity-60"
               >
                 <option value="Single Owner">Single Owner</option>
                 <option value="Multi-Staff">Multi-Staff</option>
+                <option value="Unstaffed">Unstaffed</option>
               </select>
             </label>
             <label className="flex flex-col gap-1">
@@ -617,7 +631,9 @@ export const BrandsView: React.FC = () => {
                 onChange={(e) =>
                   setForm({ ...form, calendarModel: e.target.value as CalendarModel })
                 }
-                className="px-3 py-2 rounded border border-outline-variant bg-surface font-body text-body-md text-on-surface"
+                disabled
+                title="Derived from the brand processes and assignments stored in the database"
+                className="px-3 py-2 rounded border border-outline-variant bg-surface font-body text-body-md text-on-surface disabled:opacity-60"
               >
                 <option value="365">365-Day</option>
                 <option value="DAILY_EX_HOL">Daily ex. Hol</option>
@@ -629,8 +645,11 @@ export const BrandsView: React.FC = () => {
               <select
                 value={form.primaryOwnerId}
                 onChange={(e) => setForm({ ...form, primaryOwnerId: e.target.value })}
-                className="px-3 py-2 rounded border border-outline-variant bg-surface font-body text-body-md text-on-surface"
+                disabled
+                title="Derived from the brand processes and assignments stored in the database"
+                className="px-3 py-2 rounded border border-outline-variant bg-surface font-body text-body-md text-on-surface disabled:opacity-60"
               >
+                <option value="">Unassigned</option>
                 {state.employees.map((emp) => (
                   <option key={emp.id} value={emp.id}>
                     {emp.name} ({emp.pod})
@@ -644,9 +663,12 @@ export const BrandsView: React.FC = () => {
                 type="number"
                 min={80}
                 max={100}
-                value={form.slaTarget}
+                value={form.slaTarget ?? ''}
+                placeholder="Not stored yet"
                 onChange={(e) => setForm({ ...form, slaTarget: Number(e.target.value) })}
-                className="px-3 py-2 rounded border border-outline-variant bg-surface font-mono text-mono-sm text-on-surface"
+                disabled
+                title="SLA targets are not stored in the database yet"
+                className="px-3 py-2 rounded border border-outline-variant bg-surface font-mono text-mono-sm text-on-surface disabled:opacity-60"
               />
             </label>
           </div>
@@ -660,9 +682,10 @@ export const BrandsView: React.FC = () => {
             </button>
             <button
               type="submit"
-              className="px-gutter-lg py-gutter-sm rounded bg-primary-container text-on-primary-container font-label text-label-md cursor-pointer"
+              disabled={isSaving}
+              className="px-gutter-lg py-gutter-sm rounded bg-primary-container text-on-primary-container font-label text-label-md cursor-pointer disabled:opacity-60 disabled:cursor-wait"
             >
-              {editing ? 'Save Brand' : 'Add Brand'}
+              {isSaving ? 'Saving…' : editing ? 'Save Brand' : 'Add Brand'}
             </button>
           </div>
         </form>
@@ -721,7 +744,7 @@ export const ProcessesView: React.FC = () => {
                 <div>
                   <p className="font-label text-label-sm text-on-surface-variant">SLA</p>
                   <p className="font-mono text-mono-sm text-on-surface tabular-nums">
-                    {proc.slaResponseTime}
+                    {proc.slaResponseTime || '—'}
                   </p>
                 </div>
                 <div>
@@ -782,7 +805,7 @@ export const PodsView: React.FC = () => {
               <div className="flex items-start justify-between gap-gutter-md">
                 <div>
                   <h2 className="font-title text-title-lg text-on-surface">
-                    {pod.name} — {pod.label}
+                    {pod.label ? `${pod.name} — ${pod.label}` : pod.name}
                   </h2>
                   <p className="font-body text-body-md text-on-surface-variant mt-0.5">
                     {pod.focus}
@@ -811,7 +834,7 @@ export const PodsView: React.FC = () => {
                     <Users className="w-3.5 h-3.5" /> Headcount
                   </p>
                   <p className="font-mono text-mono-sm text-on-surface tabular-nums">
-                    {members.length} / {pod.targetHeadcount}
+                    {members.length} / {pod.targetHeadcount ?? '—'}
                   </p>
                 </div>
                 <div>

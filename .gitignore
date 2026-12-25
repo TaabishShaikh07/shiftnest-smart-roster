@@ -21,6 +21,12 @@ __pycache__/
 # Deployment / tooling artifacts
 .vercel/
 
+# Local database files (never commit data)
+*.db
+*.sqlite
+*.sqlite3
+supabase/.temp/
+
 # OS / editor
 .DS_Store
 Thumbs.db

@@ -27,6 +27,7 @@ import {
 } from 'lucide-react';
 import { useOps } from '../context/OpsContext';
 import { MONTH_LIST, MONTHS } from '../data/seedData';
+import { formatLeaveDates } from '../utils/dates';
 import { MonthKey, NavRoute } from '../types/roster';
 
 interface NavItem {
@@ -361,7 +362,7 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
                               Pending Leave · {emp?.name || lv.employeeId}
                             </p>
                             <p className="font-body text-body-md text-on-surface-variant mt-0.5">
-                              {MONTHS[lv.month].shortLabel} {lv.days.join(', ')} — {lv.reason}
+                              {formatLeaveDates(lv)} — {lv.reason}
                             </p>
                           </button>
                         );

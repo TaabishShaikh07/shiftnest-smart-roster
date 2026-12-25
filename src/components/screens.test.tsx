@@ -1,0 +1,184 @@
+/**
+ * Renders every existing screen to HTML (react-dom/server, no browser) with
+ * API-shaped data, to prove the screens work on data from the backend: no
+ * crashes on values the old demo data never had (holidays outside the three
+ * roster months, cancelled leaves, missing SLA targets, unstaffed brands) and
+ * the expected values on screen.
+ *
+ * With API_INTEGRATION_URL set, the same screens are also rendered with the
+ * live backend's data.
+ */
+import React from 'react';
+import { renderToString } from 'react-dom/server';
+import { describe, expect, it } from 'vitest';
+import { createApiClient } from '../api/client';
+import { buildFixture } from '../api/fixtures';
+import type { RawData } from '../api/mappers';
+import { loadDashboard, loadRawData } from '../api/operations';
+import type { ApiDashboardSummary } from '../api/types';
+import { OpsProvider } from '../context/OpsContext';
+import { DashboardView } from './DashboardView';
+import { DataGate } from './DataState';
+import { AssignmentsView, BrandsView, EmployeesView, PodsView, ProcessesView } from './EntityViews';
+import { Layout } from './Layout';
+import { MonthlyRosterView } from './MonthlyRosterView';
+import {
+  ConflictCenterView,
+  CoverageRulesView,
+  HolidaysView,
+  LeaveManagementView,
+  ReportsView,
+  SettingsView,
+} from './OperationsViews';
+
+declare const process: { env: Record<string, string | undefined> };
+
+const SCREENS: [string, React.FC][] = [
+  ['dashboard', DashboardView],
+  ['monthly-roster', MonthlyRosterView],
+  ['employees', EmployeesView],
+  ['brands', BrandsView],
+  ['processes', ProcessesView],
+  ['pods', PodsView],
+  ['assignments', AssignmentsView],
+  ['leave-management', LeaveManagementView],
+  ['holidays', HolidaysView],
+  ['coverage-rules', CoverageRulesView],
+  ['conflict-center', ConflictCenterView],
+  ['reports', ReportsView],
+  ['settings', SettingsView],
+];
+
+function render(Screen: React.FC, raw: RawData, dashboard: ApiDashboardSummary | null = null): string {
+  return renderToString(
+    <OpsProvider initialData={{ raw, dashboard }}>
+      <Layout>
+        <DataGate>
+          <Screen />
+        </DataGate>
+      </Layout>
+    </OpsProvider>,
+  );
+}
+
+/** Visible text only, so assertions do not depend on markup. */
+const text = (html: string) =>
+  html
+    .replace(/<!-- -->/g, '')
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/&amp;/g, '&')
+    .replace(/&#x27;/g, "'")
+    .replace(/\s+/g, ' ');
+
+function summary(over: Partial<ApiDashboardSummary> = {}): ApiDashboardSummary {
+  return {
+    as_of: '2026-12-25',
+    generated_at: '2026-12-25T10:00:00Z',
+    employees: { total: 34, active: 32, notice: 2, inactive: 0 },
+    pods: ['ALPHA', 'BRAVO', 'CHARLIE', 'DELTA', 'ECHO'].map((code, i) => ({
+      id: i + 1,
+      code,
+      name: `Pod ${code[0]}${code.slice(1).toLowerCase()}`,
+      lead_employee_id: null,
+      lead_name: null,
+      employee_count: 7,
+      active_employee_count: 6,
+      brand_count: 5,
+    })),
+    brands: { total: 25, active: 25, single_resource: 20, multi_resource: 5, unstaffed: 0, single_resource_pct: 80 },
+    processes: {
+      processes: 5,
+      brand_processes: 65,
+      active_brand_processes: 65,
+      by_calendar: { all_days: 18, daily_except_holidays: 21, mon_sat_except_holidays: 26 },
+    },
+    assignments: { primary: 68, backup: 36, multi_brand_employees: 10 },
+    staffing_setup: { brand_processes_without_primary: 0, single_primary_without_backup: 0 },
+    leaves: { pending: 2, approved: 8, rejected: 1, cancelled: 1, on_leave_today: 0, approved_starting_next_30_days: 7 },
+    holidays: { in_year: 2, upcoming: [] },
+    comp_offs: { earned: 2, approved: 1, taken: 1, expired: 0, cancelled: 0, earned_expiring_next_30_days: 1 },
+    rosters: { draft: 0, published: 0, archived: 0 },
+    ...over,
+  };
+}
+
+describe('screens with API data', () => {
+  const raw = buildFixture();
+
+  it.each(SCREENS)('%s renders', (_name, Screen) => {
+    expect(() => render(Screen, raw)).not.toThrow();
+  });
+
+  it('dashboard headline counts come from the summary endpoint when loaded', () => {
+    const page = text(render(DashboardView, raw, summary()));
+    expect(page).toContain('across 5 pods, 25 D2C brands, and 34 operational specialists');
+    expect(page).toContain('32 Active • 2 Notice');
+    expect(page).toContain('20 Single • 5 Multi-staff');
+    expect(page).toContain('5 Core Processes');
+    // Fixed demo activity is gone; an empty state is shown instead.
+    expect(page).toContain('No roster activity recorded in this browser yet.');
+    expect(page).not.toContain('Rohan Malhotra (812 shifts)');
+  });
+
+  it('dashboard falls back to counts from loaded data, not fixed numbers', () => {
+    const page = text(render(DashboardView, raw));
+    expect(page).toContain('across 2 pods, 4 D2C brands, and 4 operational specialists');
+    expect(page).toContain('3 Active • 1 Notice');
+  });
+
+  it('employees show derived brand, processes and weekly off', () => {
+    const page = text(render(EmployeesView, raw));
+    expect(page).toContain('Diya Kapoor');
+    expect(page).toContain('VelvetSkin Organics');
+    expect(page).toContain('Wed');
+    expect(page).toContain('Not set'); // DS-1009 has no weekly-off rule
+  });
+
+  it('leaves and holidays outside the three roster months display by date', () => {
+    const leaves = text(render(LeaveManagementView, raw));
+    expect(leaves).toContain('30 Dec 2026 – 2 Jan 2027');
+    expect(leaves).toContain('Cancelled');
+    const holidays = text(render(HolidaysView, raw));
+    expect(holidays).toContain('1 May 2027');
+    expect(holidays).toContain('25 December 2026');
+  });
+
+  it('values the database does not store show as a dash, not invented numbers', () => {
+    expect(text(render(PodsView, raw))).toContain('Pod Alpha — Beauty & personal care');
+    expect(text(render(PodsView, raw))).toContain('/ —');
+    expect(text(render(BrandsView, raw))).toContain('SLA Target —');
+    expect(text(render(ReportsView, raw))).toContain('No SLA set');
+  });
+
+  it('shows the loading panel until data arrives', () => {
+    const html = renderToString(
+      <OpsProvider client={createApiClient({ fetchImpl: (() => new Promise(() => {})) as unknown as typeof fetch })}>
+        <DataGate>
+          <DashboardView />
+        </DataGate>
+      </OpsProvider>,
+    );
+    expect(text(html)).toContain('Loading roster data from the server');
+    expect(text(html)).not.toContain('Operations Overview');
+  });
+});
+
+const baseUrl = process.env.API_INTEGRATION_URL;
+
+describe.skipIf(!baseUrl)('screens with live backend data', () => {
+  it('renders every screen with the seed data', async () => {
+    const client = createApiClient({ baseUrl });
+    const [raw, dashboard] = await Promise.all([loadRawData(client), loadDashboard(client)]);
+    for (const [, Screen] of SCREENS) {
+      expect(() => render(Screen, raw, dashboard)).not.toThrow();
+    }
+    const page = text(render(DashboardView, raw, dashboard));
+    expect(page).toContain('across 5 pods, 25 D2C brands, and 34 operational specialists');
+    expect(page).toContain('20 Single • 5 Multi-staff');
+    const people = text(render(EmployeesView, raw, dashboard));
+    expect(people).toContain('Aarav Mehta');
+    expect(people).toContain('Riya Sen');
+    const holidays = text(render(HolidaysView, raw, dashboard));
+    expect(holidays).toContain('15 August 2027');
+  });
+});
