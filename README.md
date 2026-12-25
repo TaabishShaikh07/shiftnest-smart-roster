@@ -1,343 +1,589 @@
 # ShiftNest – Smart Workforce Management
 
-ShiftNest plans monthly rosters for a D2C operations team. It was built for the
-**DataStraw** internship assessment.
+A smart roster management system that helps operations teams plan monthly employee schedules, manage brand and process assignments, and identify staffing conflicts before publishing a roster.
 
-Each person handles one or more brands, and each brand runs processes such as
-Customer Support or Abandoned Cart Conversion. ShiftNest generates a month's
-roster, then checks it against leave, holidays, weekly offs and minimum
-staffing. It shows every gap with a suggested backup, and a manager decides
-what to publish.
+**Live Application:** https://shiftnest-smart-roster.vercel.app/
+**Backend API:** https://shiftnest-api.onrender.com
+**GitHub Repository:** https://github.com/TaabishShaikh07/shiftnest-smart-roster
+**LinkedIn:** https://www.linkedin.com/in/taabish-s-71715a351/
 
-## Main features
+---
 
-- **Monthly roster engine** (Python, deterministic). Builds a draft with
-  working days, weekly offs, leave, holidays and comp-offs, plus which
-  brand-process each person covers each day.
-- **Independent validator.** Re-checks any roster, including manual edits,
-  and splits issues into HARD and SOFT.
-- **Saved coverage.** Reports, the Dashboard and the Brands page read the
-  coverage saved with the roster: who covers each brand-process each day,
-  including backups. So they always agree with the validator and the
-  Conflict Center.
-- **Backup suggestions.** Every gap lists eligible trained backups. A gap can
-  be filled in one click from the Conflict Center.
-- **Manual edits.** Edited cells are locked and survive regeneration. Each
-  change is re-validated and saved in a change history.
-- **Publishing.** A roster with open HARD issues can't be published unless a
-  manager forces it. Issues can be acknowledged or resolved with a note.
-- **Screens.** Dashboard, monthly roster (filter by pod, brand or process),
-  employees, brands, processes, pods, assignments, leave, holidays, Conflict
-  Center, reports and settings.
-- **Sign-in with three roles** (Viewer, Planner, Manager). All data is
-  stored in PostgreSQL (Supabase).
+## 1. About the Project
 
-## Technology
+Managing employee schedules becomes difficult when a company works with multiple brands, processes, and operational teams.
 
-| Part | Stack |
+Different brands have different working days. Some operate every day, including Sundays and public holidays, while others remain closed on certain days. Employees may also work across multiple brands or processes.
+
+A small scheduling mistake can leave a brand without enough employees to handle its operations.
+
+**ShiftNest** was built to make this process easier.
+
+It allows an operations manager to manage employees, brands, processes, operational pods, assignments, leaves, holidays, and monthly rosters from one place.
+
+The main focus of this project is not just displaying a calendar. It is to generate schedules, check coverage, identify conflicts, and help managers make better scheduling decisions.
+
+## 2. Key Features
+
+### Team and Resource Management
+
+- Manage 34 employees across 5 operational pods.
+- Manage 25 fictional D2C brands.
+- Organize employees under different pod leads.
+- Assign employees to multiple brands and processes.
+- Support both primary and backup assignments.
+- View employee and brand assignments.
+
+### Brand and Process Management
+
+The application supports five operational processes:
+
+- Customer Support (CS)
+- Abandoned Cart Conversion (ACC)
+- Non-Delivery Report Management (NDR)
+- Retention & Win-back
+- Order Management
+
+Other capabilities include:
+
+- Different operating calendars for different brand-process combinations.
+- Single-resource and multi-resource brand support.
+- Minimum staffing requirements.
+- Multiple employees assigned to different or overlapping processes.
+
+### Monthly Roster Management
+
+- Select a month and generate a monthly roster.
+- View working days, weekly offs, leaves, and holidays.
+- Generate schedules using employee assignments and availability.
+- Review staffing coverage across brands and processes.
+- Regenerate a draft roster when required.
+
+### Conflict Detection and Validation
+
+- Identify uncovered days and insufficient staffing.
+- Detect scheduling issues related to employee availability.
+- Separate hard constraints from soft preferences.
+- Validate roster changes.
+- Display unresolved conflicts before publishing.
+
+### Leave and Availability Management
+
+- Manage planned and approved leaves.
+- Account for scheduled comp-offs.
+- Consider employee weekly-off preferences and rules.
+- Revalidate saved draft rosters when relevant availability changes.
+
+### Different Roster Views
+
+The application provides different ways to understand the roster:
+
+- Company-wide view
+- Pod-wise employee and schedule views
+- Brand-wise assignments and coverage
+- Process-wise staffing information
+- Employee-wise schedule information
+
+### Additional Features
+
+- Dashboard with roster summaries.
+- Conflict Center for reviewing scheduling issues.
+- Reports for staffing and brand coverage.
+- Backup resource recommendations.
+- CSV export support.
+- Role-based access for different users.
+
+---
+
+## 3. Sample Dataset
+
+The application uses fictional sample data to represent a realistic operations company.
+
+| Data | Sample Size |
+|---|---:|
+| Employees | 34 |
+| Operational Pods | 5 |
+| Brands | 25 |
+| Processes | 5 |
+| Primary Assignments | 68 |
+| Backup Assignments | 85 |
+| Weekly-off Rules | 38 |
+| Public Holidays | 8 |
+| Leave Records | 12 |
+| Comp-off Records | 4 |
+
+### Brand Distribution
+
+The dataset includes both single-resource and multi-resource brands.
+
+- **20 single-resource brands:** One dedicated primary employee handles the processes assigned to that brand.
+- **5 multi-resource brands:** Multiple employees are assigned to the brand, sometimes handling different processes or sharing process responsibilities.
+
+Some employees are also assigned to multiple brands.
+
+This dataset helps demonstrate how the application handles different staffing structures without assuming that every brand has the same number of employees.
+
+---
+
+## 4. Technology Stack
+
+| Area | Technology |
 |---|---|
-| Frontend | React 19, TypeScript, Vite 8, Tailwind CSS 4, Vitest |
-| Backend | Python 3.11+, FastAPI, pg8000 (pure-Python PostgreSQL driver), pytest |
-| Database | PostgreSQL 15+ on Supabase |
-| Hosting (planned) | Vercel: one Vite service and one FastAPI service (`vercel.json`) |
+| Frontend | React 19, TypeScript |
+| Build Tool | Vite 8 |
+| Styling | Tailwind CSS 4 |
+| Frontend Testing | Vitest |
+| Backend | Python, FastAPI |
+| Database | PostgreSQL |
+| Database Hosting | Supabase |
+| Backend Hosting | Render |
+| Frontend Hosting | Vercel |
+| Backend Testing | Pytest |
 
-## Architecture
+### Why This Stack?
 
+I chose React and TypeScript for building a structured and maintainable frontend.
+
+FastAPI was used for backend APIs and scheduling-related logic. PostgreSQL provides a relational database structure that works well for managing employees, brands, processes, assignments, and roster records.
+
+The application is deployed using Vercel, Render, and Supabase.
+
+---
+
+## 5. Application Architecture
+
+The application follows a frontend-backend-database architecture.
+
+```text
+                 User
+                  |
+                  v
+         React + TypeScript
+              (Vercel)
+                  |
+                  v
+                 /api
+                  |
+                  v
+           FastAPI Backend
+               (Render)
+                  |
+          -------------------
+          |                 |
+          v                 v
+     Scheduling         Validation
+       Engine              Logic
+          |                 |
+          -------------------
+                  |
+                  v
+           PostgreSQL DB
+              (Supabase)
 ```
-Browser (React) ──/api──▶ FastAPI ──SQL──▶ PostgreSQL (Supabase)
-                           │
-                           ├─ app/scheduling/engine.py     builds the roster
-                           └─ app/scheduling/validator.py  checks it
-```
 
-- The browser only talks to `/api` on the same origin. In development, Vite
-  proxies `/api` to the backend. It never connects to the database and holds
-  no keys.
-- The backend is split into layers:
-  - routers: HTTP and permission checks
-  - services: business rules, one transaction each
-  - repositories: SQL
-  - scheduling: pure Python, no database
-- Details: [backend/README.md](backend/README.md) and [supabase/README.md](supabase/README.md).
+### How It Works
 
-## Setup
+1. The user interacts with the React frontend.
+2. The frontend sends API requests to the FastAPI backend.
+3. The backend processes the request and applies the relevant business and scheduling logic.
+4. The backend reads or updates the PostgreSQL database.
+5. The result is returned to the frontend and displayed to the user.
 
-### 1. Database (Supabase)
+The backend is responsible for the important scheduling and validation logic rather than relying only on frontend calculations.
 
-In the Supabase dashboard, open **SQL Editor** and run these files in order,
-each in a new query:
+---
 
-1. `supabase/migrations/20261225120000_initial_schema.sql`
-2. `supabase/migrations/20261226090000_auth.sql`
-3. `supabase/seed.sql` (sample data)
+## 6. How the Scheduling System Works
 
-**Table Editor** should then show 18 tables and 34 employees. All three files
-are safe to run again. Every table has Row Level Security on and no policies,
-so Supabase's public API can't read anything. Only the backend can.
+The roster generation process considers multiple factors before preparing a monthly schedule.
 
-### 2. Environment variables
+These include:
 
-Copy `.env.example` to `.env` in the project root. `.env` is gitignored, so
-never commit it.
+- Employee assignments.
+- Brand and process operating calendars.
+- Weekly-off rules.
+- Public holidays.
+- Approved leaves.
+- Scheduled comp-offs.
+- Minimum staffing requirements.
+- Employee availability.
 
-| Variable | Required | Meaning |
-|---|---|---|
-| `DATABASE_URL` | yes | Supabase **Transaction pooler** URI from the dashboard's **Connect** button: `postgresql://postgres.<project-ref>:<url-encoded-password>@<pooler-host>:6543/postgres?sslmode=require`. Wrap the value in single quotes. |
-| `APP_ENV` | no | Leave empty locally. Use `production` on HTTPS hosting: secure cookies, no API docs. |
-| `SESSION_TTL_HOURS` | no | Session length in hours. Default 8. |
-| `BUSINESS_TIMEZONE` | no | Defines "today" on the dashboard. Default `Asia/Kolkata`. |
+The scheduling engine prepares a draft roster, and a separate validation process checks the resulting schedule.
 
-Supabase API keys (anon or service-role) are **not** used. Never give any
-variable a `VITE_` prefix, because Vite sends those to the browser.
+The validator identifies issues such as uncovered days and insufficient staffing.
 
-### 3. Install and run
+### Hard Constraints and Soft Preferences
+
+The system distinguishes between two types of scheduling requirements:
+
+- **Hard constraints:** Requirements that must be satisfied, such as required brand coverage.
+- **Soft constraints:** Preferences that should be followed where possible, such as an employee's preferred weekly-off day.
+
+Required coverage takes priority over employee preferences.
+
+When all requirements cannot be satisfied, the system flags the issue instead of silently treating the roster as valid.
+
+### Saved Coverage
+
+The backend also stores daily coverage information for generated rosters.
+
+This helps the application review actual saved coverage and identify where a brand or process may need additional staffing.
+
+### Operating Calendars and Holiday Handling
+
+The application supports different calendar types:
+
+- 365-day operations.
+- Daily operations with public holidays off.
+- Sundays and public holidays off.
+
+However, supporting a 365-day operating calendar does not mean the current engine automatically schedules employees to work on public holidays.
+
+The current scheduling engine does not automatically assign employees to work on public holidays. This is a known limitation and an area for future improvement.
+
+---
+
+## 7. Tell Us How You Think
+
+### Q1. How did you model employees, brands, processes, pods, and their relationships?
+
+I used a relational database structure because these entities are connected to each other.
+
+- An employee belongs to an operational pod.
+- Each pod has a pod lead.
+- A brand belongs to a pod.
+- A brand can have multiple processes.
+- Employees can be assigned to one or more brands and processes.
+- Employee assignments have roles such as PRIMARY and BACKUP.
+
+The relationship between brands and processes is maintained through brand-process records. Employee assignments connect employees with the brands and processes they are responsible for.
+
+This structure supports both single-resource and multi-resource brands without requiring a separate data model for each type.
+
+### Q2. How does your system generate a roster and determine whether it satisfies the required constraints?
+
+The system uses a deterministic scheduling approach.
+
+When a manager generates a roster, the scheduling engine considers employee assignments, operating calendars, weekly offs, public holidays, approved leaves, scheduled comp-offs, and minimum coverage requirements.
+
+After generating the roster, a separate validator checks the schedule for coverage gaps and other scheduling issues.
+
+Hard constraints and soft preferences are handled separately. Required coverage takes priority over preferences.
+
+The system also stores daily coverage information so that coverage can be reviewed after the roster is generated.
+
+### Q3. How did you handle the difference between single-resource brands and brands with multiple employees?
+
+I handled both using the same assignment and coverage structure.
+
+For a single-resource brand, one primary employee may handle all the processes assigned to that brand.
+
+For a multi-resource brand, different employees can handle different processes. Multiple employees can also be assigned to the same process when additional staffing is required.
+
+The system checks coverage using all relevant primary assignments instead of assuming that an employee can belong to only one brand.
+
+Backup assignments are also supported to help identify alternative resources when the primary employee is unavailable.
+
+### Q4. What happens when an employee manages all processes for a brand but is unavailable on a required working day?
+
+The system checks whether another assigned resource can provide the required coverage.
+
+If an eligible backup is available, the system can use backup coverage as part of its scheduling and coverage calculations.
+
+If no suitable resource is available, the validator flags the uncovered day as a conflict.
+
+For example, if one employee is the only primary resource for a brand and takes approved leave on a required working day, the system should not treat that day as fully covered without another eligible resource.
+
+The manager can then review the conflict and decide how to resolve it.
+
+### Q5. How does your system handle conflicting requirements or insufficient staffing?
+
+The system uses a separate validation process to identify scheduling issues.
+
+It distinguishes between hard and soft constraints.
+
+For example, if a brand requires coverage on a particular day but no assigned employee is available, the system flags the coverage gap.
+
+The Conflict Center helps the operations manager review unresolved issues.
+
+Publishing is restricted when unresolved hard conflicts exist, unless a manager explicitly uses the available force-publish option.
+
+The intention is to make scheduling problems visible instead of hiding them behind a generated calendar.
+
+### Q6. Which parts of the process did you automate, and which did you leave under human control? Why?
+
+I automated the repetitive parts of roster planning, including:
+
+- Monthly roster generation.
+- Weekly-off planning.
+- Applying operating calendars and availability rules.
+- Coverage calculations.
+- Conflict validation.
+- Backup resource recommendations.
+- Revalidation of saved draft rosters after relevant changes.
+
+I kept important operational decisions under human control.
+
+For example, managers remain responsible for approving leaves, making manual changes, reviewing conflicts, resolving issues, and publishing the final roster.
+
+I chose this approach because scheduling can be automated, but real operational decisions may require business context that the system cannot always understand.
+
+### Q7. If the company doubled its team and brand count, what would you change about your solution?
+
+I would first focus on keeping the scheduling engine efficient as the number of employees, brands, and processes increases.
+
+Some improvements would include:
+
+- Optimizing database queries and indexes.
+- Using background jobs for larger roster-generation tasks.
+- Improving pagination and filtering for large datasets.
+- Adding more detailed coverage and scheduling reports.
+- Introducing more flexible role-based permissions.
+- Improving the scheduling algorithm for complex staffing requirements.
+
+For more advanced scheduling problems, I would also consider an optimization solver such as Google OR-Tools.
+
+These changes would help the application handle larger teams without making the scheduling process unnecessarily slow.
+
+### Q8. If you had one additional week to work on this, what would you improve first?
+
+I would focus first on improving the visibility and accuracy of scheduling information.
+
+My priorities would be:
+
+1. Show brand-process coverage directly inside the monthly roster grid.
+2. Improve shift-time validation so overlapping or incompatible shifts can be detected.
+3. Add dedicated screens for minimum coverage overrides and comp-off management.
+4. Improve the impact analysis screen so managers can understand how an employee's leave affects different brands.
+5. Add browser-based end-to-end tests for important workflows.
+
+These improvements would make the application more useful for day-to-day operations and help managers understand scheduling decisions more easily.
+
+---
+
+## 8. Important Assumptions and Scheduling Rules
+
+The assessment does not provide every operational detail, so the following assumptions are used:
+
+- Each employee is scheduled for a maximum of one shift per day.
+- A brand's operating calendar is different from an employee's individual availability.
+- Approved leaves and scheduled comp-offs are considered during roster generation.
+- A 365-day process can operate on Sundays and public holidays as a business requirement.
+- A daily process with public holidays off does not require coverage on those holidays.
+- A Sunday-and-holiday-off process does not require coverage on Sundays or public holidays.
+- Weekly offs are considered across the Monday-to-Sunday week.
+- Partial weeks are handled proportionally.
+- Backup resources can contribute to coverage when the relevant assignment and scheduling conditions allow it.
+
+These assumptions are documented so that the scheduling behaviour is easier to understand.
+
+---
+
+## 9. Current Limitations
+
+The application covers the main roster-management workflow, but some areas can be improved further.
+
+| Area | Current Limitation |
+|---|---|
+| Scheduling Algorithm | Uses a greedy scheduling approach rather than a full optimization solver. |
+| Shift Timing | Shift-time overlaps are not fully validated. |
+| Holiday Work | The engine does not automatically schedule employees to work on public holidays. |
+| Comp-off Creation | Scheduled comp-offs are respected, but working on a holiday does not automatically create a comp-off. |
+| Coverage Configuration | Some coverage override and comp-off operations do not yet have dedicated frontend screens. |
+| Coverage Rules UI | The older Coverage Rules toggles are browser-side only and do not directly change the backend scheduling engine. Actual coverage requirements are managed through backend configuration. |
+| Availability Changes | Draft rosters can be revalidated, but full automatic roster regeneration is not implemented. |
+| Roster Grid | Backup coverage details are not fully visible at the brand-process level in the grid. |
+| Rule Changes | Coverage calculations use current rules, so changing rules after publishing can affect displayed coverage while previously saved issues may not automatically reflect the same change. |
+| Acknowledged Issues | Acknowledged issues are not automatically carried forward to a newly generated roster version. |
+| SLA Configuration | SLA values are not configured for the sample brands and processes, so the SLA coverage report should not be interpreted as proof of configured SLA compliance. |
+| Security | Additional improvements such as two-factor authentication, password reset, and penetration testing are still needed. |
+
+I have included these limitations because a roster should not be considered fully reliable just because it can be generated. It is important to understand what the system currently supports and what still needs improvement.
+
+---
+
+## 10. Local Setup
+
+### Requirements
+
+- Node.js
+- npm
+- Python 3.11+
+- PostgreSQL database
+- Git
+
+### Clone the Repository
 
 ```bash
-# Frontend (project root)
+git clone https://github.com/TaabishShaikh07/shiftnest-smart-roster.git
+
+cd shiftnest-smart-roster
+```
+
+### Frontend Setup
+
+```bash
 npm install
-
-# Backend
-cd backend
-python -m venv .venv
-.venv/Scripts/python -m pip install -r requirements-dev.txt   # macOS/Linux: .venv/bin/python
-
-# Start the API on http://127.0.0.1:8000 (from backend/)
-.venv/Scripts/python -m uvicorn app.main:app --reload --port 8000 --env-file ../.env
-
-# In a second terminal, start the web app on http://localhost:3000 (project root)
 npm run dev
 ```
 
-Check the database connection at http://127.0.0.1:8000/api/health/db. It
-should return `"database":"reachable"`.
+### Backend Setup
 
-### 4. Create the first MANAGER account
+Create a Python virtual environment.
 
-No users are seeded, and there is no sign-up page. From `backend/` (Git Bash):
+**Windows:**
 
 ```bash
-set -a; . ../.env; set +a        # loads DATABASE_URL into this terminal
-.venv/Scripts/python -m app.cli create-user --username yourname --display-name "Your Name" --role MANAGER
+python -m venv .venv
+.venv\Scripts\activate
 ```
 
-The command asks for the password twice and doesn't show it. It must be at
-least 12 characters and must not contain the username. Two related commands:
+Install dependencies:
 
-- `set-password` changes a user's password.
-- `deactivate-user` disables an account.
+```bash
+pip install -r requirements-dev.txt
+```
 
-Both also end that user's sessions.
+Configure the backend environment variables using the provided `.env.example` file.
 
-## Authentication and roles
+The backend requires a PostgreSQL connection string. Use your own development database credentials and never commit real secrets to GitHub.
 
-Signing in creates a server-side session.
+Run the backend:
 
-- The browser holds a random token in an `HttpOnly`, `SameSite=Strict` cookie.
-  The database stores only a hash of the token.
-- Passwords are hashed with PBKDF2-SHA256, 600,000 iterations.
-- Five wrong passwords lock an account for 15 minutes.
-- Every write must send the `X-Requested-With` header, which blocks
-  cross-site request forgery.
-- All API routes need a session, except health checks and login/logout.
+```bash
+uvicorn backend.app.main:app --reload --port 8000
+```
 
-| Role | Can do |
+The exact commands may depend on the project environment and installed dependencies.
+
+### Database Setup
+
+The project includes Supabase SQL migrations and seed data.
+
+Apply the migrations in order:
+
+```text
+supabase/migrations/20261225120000_initial_schema.sql
+supabase/migrations/20261226090000_auth.sql
+supabase/seed.sql
+```
+
+The seed file creates the sample operational dataset.
+
+---
+
+## 11. Environment Variables
+
+Create a `.env` file using `.env.example` as a reference.
+
+Important backend variables include:
+
+| Variable | Purpose |
 |---|---|
-| Viewer | read everything |
-| Planner | Viewer + edit data, generate rosters, edit cells, acknowledge issues |
-| Manager | Planner + resolve issues, publish rosters |
+| DATABASE_URL | PostgreSQL database connection |
+| APP_ENV | Application environment |
+| SESSION_TTL_HOURS | Session lifetime |
+| BUSINESS_TIMEZONE | Business timezone, default Asia/Kolkata |
 
-## Sample data
+Do not upload your actual `.env` file, database password, or private credentials to GitHub.
 
-`seed.sql` is fictional but follows the assessment's staffing patterns:
+---
 
-- **People and pods:** 34 employees in 5 pods. Each pod has a lead. Two people
-  are serving notice.
-- **Brands:** 25 brands, 20 single-resource and 5 multi-resource. Five people
-  each own two brands.
-- **Processes:** 5 processes (CS, ACC, NDR, RET, OM), giving 65 brand-process
-  combinations across all three calendar types.
-- **Assignments:** 68 primary and 85 backup.
-- **Availability:** 38 weekly-off rules (6 fixed), 8 public holidays,
-  12 leaves, 4 comp-offs.
-- **Extra staffing rules:** 5 coverage requirements, for example "AuraFit CS
-  needs 2 people at weekends".
+## 12. Authentication and Security
 
-## Testing
+The application includes session-based authentication and role-based access.
+
+The available roles are:
+
+- **Viewer:** Can view roster information.
+- **Planner:** Can work with roster planning.
+- **Manager:** Has management-level permissions.
+
+Authentication uses an HttpOnly session cookie. Session tokens are stored as hashes in the database.
+
+The backend also includes password hashing, login-attempt protection, and request validation.
+
+These measures help protect the application's operational data and restrict access to authorized users.
+
+---
+
+## 13. Testing
+
+The project includes frontend and backend tests.
+
+### Frontend
 
 ```bash
-# Backend (from backend/). Integration tests need a DISPOSABLE PostgreSQL with
-# both migrations and the seed applied. Never point this at Supabase.
-TEST_DATABASE_URL="postgresql://postgres:postgres@127.0.0.1:5432/postgres?sslmode=disable" \
-  .venv/Scripts/python -m pytest
-# Without TEST_DATABASE_URL, only the unit tests run.
-
-# Frontend (project root)
-npm test             # unit and screen-render tests
-npm run lint         # TypeScript type check
-npm run build        # production build
+npm test
+npm run lint
+npm run build
 ```
 
-## Deployment
+### Backend
 
-`vercel.json` is set up for Vercel. It deploys the Vite app and the FastAPI
-backend as two services, and routes `/api/*` to the backend.
+```bash
+pytest
+```
 
-1. In Vercel's project settings, set `DATABASE_URL` and `APP_ENV=production`.
-2. Deploy.
-3. Create users with the CLI against the same database.
+Backend integration tests require a disposable PostgreSQL test database configured through `TEST_DATABASE_URL`.
 
-**Not yet deployed or tested on Vercel.** Add per-IP rate limiting at the edge
-before going public.
+Testing helps verify scheduling logic, API behaviour, and important application workflows.
 
-## Assumptions
+---
 
-- One shift per person per day. Statuses are W (work), WO (weekly off),
-  L (leave), H (holiday) and CO (comp-off).
-- A public holiday closes only brand-processes whose calendar excludes
-  holidays. 365-day processes keep running.
-- Only APPROVED leave and scheduled comp-offs block a day. Pending leave does not.
-- A backup can cover a brand-process only if they have a BACKUP or PRIMARY
-  assignment for it.
-- Weekly offs are counted per Monday–Sunday week. Short weeks at the start or
-  end of a month get a proportional share.
+## 14. Deployment
 
-## Tell Us How You Think
+The application is deployed using three services:
 
-**1. How did you model employees, brands, processes, pods, and their relationships?**
+| Component | Platform |
+|---|---|
+| Frontend | Vercel |
+| Backend API | Render |
+| Database | Supabase PostgreSQL |
 
-Everything is in PostgreSQL, linked with foreign keys. An employee belongs to
-one pod, and each pod has a lead. A brand also belongs to a pod. Brands and
-processes are joined by a `brand_processes` row, which means "this brand runs
-this process". That row also holds the calendar, minimum staff and shift
-hours. People are linked to those rows in `employee_assignments`, as PRIMARY
-(regular work) or BACKUP (trained cover). So one person can own several
-brands, and one brand can have several people.
+**Frontend:**
+https://shiftnest-smart-roster.vercel.app/
 
-**2. How does your system generate a roster and determine whether it satisfies the required constraints?**
+**Backend Health Check:**
+https://shiftnest-api.onrender.com/api/health
 
-The engine builds one month, day by day, and gives every person a status:
-W, WO, L, H or CO. It applies the fixed facts first: approved leave,
-scheduled comp-offs, fixed weekly offs and holidays. Then it places the
-remaining weekly offs on the days where they hurt coverage least. A separate
-validator checks the result from scratch, without trusting the engine. It
-lists HARD issues, like a gap or someone working on approved leave, and SOFT
-ones, like a backup being used.
+The frontend communicates with the backend through the configured API rewrite.
 
-**3. How did you handle the difference between single-resource brands and brands with multiple employees?**
+The backend uses environment variables for database connectivity and application configuration.
 
-The engine doesn't treat them as two separate cases. For each brand-process
-and day, it counts how many assigned people are working and compares that
-with the minimum. In a multi-person brand like NestCraft, two people share
-CS, so their days off are spread out and one of them is usually there. In a
-single-resource brand like GlowCraft, the owner's day off always leaves a
-gap, so a trained BACKUP covers it. The roster then shows a soft
-"backup cover" warning.
+**Note:** The Render free service may sleep after inactivity. The first request after a period of inactivity can take longer while the backend starts.
 
-**4. What happens when an employee manages all processes for a brand but is unavailable on a required working day?**
+---
 
-Take DS-1002, who runs all of GlowCraft and has approved leave on 12–14
-January. The engine marks those days as L, then looks for working backups
-assigned to GlowCraft's processes. If one is free, they cover it, and the
-validator adds a soft BACKUP_COVER note. If nobody is free, the day becomes
-a HARD UNCOVERED_DAY issue with a list of suggested backups. The manager can
-assign one from the Conflict Center or edit the cell directly.
+## 15. Future Improvements
 
-**5. How does your system handle conflicting requirements or insufficient staffing?**
+Some improvements I would like to add in future versions are:
 
-Hard rules always win. ShiftNest never schedules someone on approved leave or
-a fixed weekly off just to fill a gap. When there aren't enough people, the
-gap stays visible as a HARD issue instead of being hidden. For example,
-GlowCraft CS needs two people on Republic Day, but only one is available, so
-January shows one UNDERSTAFFED issue. A roster with open hard issues can't be
-published unless a manager forces it, and that decision is logged.
+- More advanced scheduling using an optimization solver.
+- Better handling of shift overlaps and working hours.
+- Automatic roster regeneration after important availability changes.
+- More detailed brand-process coverage inside the roster grid.
+- Improved backup resource selection.
+- Dedicated screens for coverage overrides and comp-off management.
+- Roster approval workflows for pod leads.
+- Notifications when a published roster changes.
+- Better SLA configuration and reporting.
+- More automated end-to-end testing.
 
-**6. Which parts of the process did you automate, and which did you leave under human control? Why?**
+---
 
-Automated:
+## 16. Approach Note
 
-- drafting the month and placing weekly offs
-- choosing backup cover
-- re-checking every rule after each edit
-- suggesting backups for each gap
+I approached this problem by first understanding how employees, brands, processes, and operational pods are connected. I then built a roster-management system with a Python scheduling engine, a separate validation layer, and a PostgreSQL database to manage operational data. My main priority was to make scheduling conflicts and coverage gaps visible to managers rather than simply generating a calendar.
 
-People decide:
+---
 
-- approving leave
-- editing cells
-- acknowledging or resolving issues
-- publishing
-- asking someone to work a holiday
+## 17. Final Note
 
-These decisions affect real people and often need context the system
-doesn't have, such as a client agreeing to lower cover. Manual edits are
-locked, kept when the roster is regenerated, and recorded in the change
-history.
+ShiftNest was built as a solution to a practical workforce scheduling problem.
 
-**7. If the company doubled its team and brand count, what would you change about your solution?**
+The goal was to create a system that helps operations managers understand staffing requirements, prepare monthly rosters, identify coverage problems, and make informed decisions.
 
-Speed isn't the issue. A month for 34 people takes under a second, so 70
-would still be fine. I'd do five things:
+I focused on building a working application with realistic sample data, backend scheduling logic, validation, and deployment, while documenting the areas that can be improved further.
 
-- Replace the day-by-day engine with an optimisation solver like OR-Tools,
-  so it finds better weekly-off swaps.
-- Scope data and roles by pod, so a pod lead only manages their own people.
-- Run generation as a background job.
-- Page the roster grid instead of loading every row at once.
-- Add per-IP rate limiting on login.
-
-**8. If you had one additional week to work on this, what would you improve first?**
-
-First, I'd show each day's brand-process coverage in the roster grid. The
-database already saves who covers what, but the grid only shows W, WO and L.
-After that, I'd do three things:
-
-- Add screens for coverage requirements, comp-offs and the impact-analysis
-  API, which today exists only in the backend.
-- Make the engine use shift times. They're stored but ignored.
-- Add browser end-to-end tests. The UI is currently tested through rendered
-  HTML and API tests.
-
-## Assessment checklist
-
-| Requirement | Status | Notes |
-|---|---|---|
-| 30+ employees | COMPLETE | 34 in the seed |
-| Single- and multi-resource brands | COMPLETE | 20 single, 5 multi |
-| Multiple processes and pods | COMPLETE | 5 processes, 5 pods, 65 brand-processes |
-| Different working-day rules | COMPLETE | 365-day, daily except holidays, Mon–Sat except holidays (set per brand-process). The Brands form sets one calendar for all of a brand's processes. |
-| Weekly offs | COMPLETE | 1–2 per week, FIXED or PREFERRED days |
-| Holidays | COMPLETE | Closes only calendars that exclude holidays |
-| Leaves | COMPLETE | Approved leave blocks the day; leave screen with approve/reject |
-| Comp-offs | PARTIAL | Scheduled comp-offs are respected and have an API. There's no screen, and working a holiday doesn't create a comp-off automatically. |
-| Monthly roster generation | COMPLETE | Backend works for any month. The UI month picker covers Nov 2026–Jan 2027. |
-| Minimum coverage requirements | COMPLETE | Per brand-process minimum plus weekday/date overrides. Overrides have an API but no screen. The old "Coverage Rules" toggles are browser-only and don't affect the engine. |
-| Hard and soft constraints | COMPLETE | 5 hard and 3 soft issue types. Shift-time overlaps are not checked. |
-| Conflict detection | COMPLETE | Validator runs after generation, after every edit and when a draft loads |
-| Company, pod, brand, process, employee views | COMPLETE | All screens exist and the roster filters by pod, brand and process. Brand coverage comes from the roster's saved daily coverage, including backup cover. People who own two brands count for both. |
-| Manual editing and validation | COMPLETE | Locked cells, kept on regeneration, re-validated, audit history |
-| Employee availability changes | PARTIAL | A leave change re-validates the saved draft and flags clashes. Regenerating is a manual click. The impact-analysis API has no screen. |
-| Backup recommendations | COMPLETE | Every gap lists eligible backups; one-click assign |
-| Database persistence | COMPLETE | Rosters, entries, coverage, issues and change history in PostgreSQL. UI preferences and the activity feed stay in the browser. |
-| Authentication and roles | COMPLETE | Sessions, three roles, every route protected by default |
-
-## Known limitations
-
-- **Scheduling:**
-  - The engine is greedy, not optimal, so it may miss a better swap.
-  - It never schedules anyone on a public holiday.
-  - It ignores shift times.
-  - Acknowledged issues don't carry over to a newly generated version.
-- **Screens:** the month picker covers only three months. Coverage overrides,
-  comp-offs and impact analysis have no screens.
-- **Coverage numbers use today's rules.** A roster's coverage is worked out
-  with the current coverage rules. If a rule changes after a roster is
-  published, its coverage numbers change too. Its saved issues stay as they
-  were when it was published.
-- **Security:**
-  - No per-IP rate limiting or two-factor login, and no self-service password
-    reset.
-  - Roles apply to all data; there's no per-pod access.
-  - The API connects as the database owner.
-- **Development server:** `npm run dev` listens on all network interfaces
-  (`--host=0.0.0.0`). Use it only on a trusted network.
-- **Not yet done:** a production deployment and a penetration test.
+**Thank you for reviewing ShiftNest.**
