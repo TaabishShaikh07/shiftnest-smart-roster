@@ -19,7 +19,7 @@ from fastapi import FastAPI
 
 from app import __version__
 from app.errors import register_exception_handlers
-from app.routers import availability, dashboard, employees, health, organisation
+from app.routers import availability, dashboard, employees, health, organisation, rosters
 
 API_PREFIX = "/api"
 
@@ -40,11 +40,14 @@ def create_app() -> FastAPI:
         organisation.brands,
         organisation.processes,
         organisation.assignments,
+        organisation.brand_processes,
+        organisation.coverage,
         availability.weekly_offs,
         availability.leaves,
         availability.holidays,
         availability.comp_offs,
         dashboard.router,
+        rosters.router,
     ):
         app.include_router(router, prefix=API_PREFIX)
     return app

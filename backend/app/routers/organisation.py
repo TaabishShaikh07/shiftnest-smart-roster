@@ -173,3 +173,79 @@ def update_assignment(db: DbDep, assignment_id: RecordId, body: AssignmentUpdate
 def delete_assignment(db: DbDep, assignment_id: RecordId) -> Response:
     AssignmentService(db).delete(assignment_id)
     return Response(status_code=NO_CONTENT)
+
+
+# --------------------------------------------------------------------------- #
+# Brand processes (operating calendar, minimum staff) and coverage requirements
+# --------------------------------------------------------------------------- #
+
+from app.schemas.brand_processes import (  # noqa: E402
+    BrandProcess as BrandProcessRecord,
+    BrandProcessCreate,
+    BrandProcessUpdate,
+    CoverageRequirement,
+    CoverageRequirementCreate,
+    CoverageRequirementUpdate,
+)
+from app.schemas.brands import CalendarType  # noqa: E402
+from app.services.resources import BrandProcessService, CoverageRequirementService  # noqa: E402
+
+brand_processes = APIRouter(prefix="/brand-processes", tags=["brand processes"], responses=COMMON_ERROR_RESPONSES)
+
+
+@brand_processes.get("", response_model=Page[BrandProcessRecord], summary="List brand processes")
+def list_brand_processes(
+    db: DbDep,
+    page: PageDep,
+    brand_id: IdFilter = None,
+    process_id: IdFilter = None,
+    calendar_type: CalendarType | None = None,
+    is_active: bool | None = None,
+) -> Page[BrandProcessRecord]:
+    filters = {"brand_id": brand_id, "process_id": process_id, "calendar_type": calendar_type, "is_active": is_active}
+    return BrandProcessService(db).list(filters, limit=page.limit, offset=page.offset)
+
+
+@brand_processes.post("", response_model=BrandProcessRecord, status_code=CREATED, summary="Add a process to a brand")
+def create_brand_process(db: DbDep, body: BrandProcessCreate) -> BrandProcessRecord:
+    return BrandProcessService(db).create(body)
+
+
+@brand_processes.get("/{brand_process_id}", response_model=BrandProcessRecord, summary="Get one brand process")
+def get_brand_process(db: DbDep, brand_process_id: RecordId) -> BrandProcessRecord:
+    return BrandProcessService(db).get(brand_process_id)
+
+
+@brand_processes.patch("/{brand_process_id}", response_model=BrandProcessRecord, summary="Update a brand process")
+def update_brand_process(db: DbDep, brand_process_id: RecordId, body: BrandProcessUpdate) -> BrandProcessRecord:
+    return BrandProcessService(db).update(brand_process_id, body)
+
+
+@brand_processes.delete("/{brand_process_id}", status_code=NO_CONTENT, summary="Remove a process from a brand")
+def delete_brand_process(db: DbDep, brand_process_id: RecordId) -> Response:
+    BrandProcessService(db).delete(brand_process_id)
+    return Response(status_code=NO_CONTENT)
+
+
+coverage = APIRouter(prefix="/coverage-requirements", tags=["coverage requirements"], responses=COMMON_ERROR_RESPONSES)
+
+
+@coverage.get("", response_model=Page[CoverageRequirement], summary="List coverage requirements")
+def list_coverage(db: DbDep, page: PageDep, brand_process_id: IdFilter = None) -> Page[CoverageRequirement]:
+    return CoverageRequirementService(db).list({"brand_process_id": brand_process_id}, limit=page.limit, offset=page.offset)
+
+
+@coverage.post("", response_model=CoverageRequirement, status_code=CREATED, summary="Add a coverage requirement")
+def create_coverage(db: DbDep, body: CoverageRequirementCreate) -> CoverageRequirement:
+    return CoverageRequirementService(db).create(body)
+
+
+@coverage.patch("/{requirement_id}", response_model=CoverageRequirement, summary="Update a coverage requirement")
+def update_coverage(db: DbDep, requirement_id: RecordId, body: CoverageRequirementUpdate) -> CoverageRequirement:
+    return CoverageRequirementService(db).update(requirement_id, body)
+
+
+@coverage.delete("/{requirement_id}", status_code=NO_CONTENT, summary="Delete a coverage requirement")
+def delete_coverage(db: DbDep, requirement_id: RecordId) -> Response:
+    CoverageRequirementService(db).delete(requirement_id)
+    return Response(status_code=NO_CONTENT)

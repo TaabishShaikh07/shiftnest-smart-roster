@@ -3,11 +3,13 @@ import { api, describeError, type ApiClient } from '../api/client';
 import {
   buildDirectory,
   EMPTY_DIRECTORY,
+  rosterConflicts,
+  rosterMatrix,
   splitLeavesForEngine,
   type RawData,
 } from '../api/mappers';
 import * as ops from '../api/operations';
-import type { ApiCompOff, ApiDashboardSummary } from '../api/types';
+import type { ApiCompOff, ApiDashboardSummary, ApiRoster } from '../api/types';
 import { MONTH_LIST, MONTHS, SEED_RULES, SEED_SETTINGS } from '../data/seedData';
 import {
   ActivityLog,
@@ -207,6 +209,8 @@ export const OpsProvider: React.FC<OpsProviderProps> = ({ children, client = api
   const [loadStatus, setLoadStatus] = useState<LoadStatus>(initialData ? 'ready' : 'loading');
   const [loadError, setLoadError] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
+  // Backend roster per month: undefined = not fetched, null = none generated yet.
+  const [serverRosters, setServerRosters] = useState<Partial<Record<MonthKey, ApiRoster | null>>>({});
   const savingRef = useRef(false);
   const [activeRoute, setActiveRoute] = useState<NavRoute>('dashboard');
   const [globalSearch, setGlobalSearch] = useState('');
@@ -267,6 +271,27 @@ export const OpsProvider: React.FC<OpsProviderProps> = ({ children, client = api
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  const fetchServerRoster = useCallback(
+    async (month: MonthKey) => {
+      try {
+        let roster = await client.rosters.latest(`${month}-01`);
+        // Re-check drafts against current leaves, holidays and assignments.
+        if (roster?.status === 'DRAFT') roster = await client.rosters.validate(roster.id);
+        setServerRosters((prev) => ({ ...prev, [month]: roster }));
+      } catch (err) {
+        setServerRosters((prev) => ({ ...prev, [month]: null }));
+        showToast(`Could not load the saved roster: ${describeError(err)}`, 'warning');
+      }
+    },
+    [client, showToast],
+  );
+
+  useEffect(() => {
+    if (loadStatus === 'ready' && !initialData && serverRosters[local.activeMonth] === undefined) {
+      void fetchServerRoster(local.activeMonth);
+    }
+  }, [loadStatus, local.activeMonth, serverRosters, fetchServerRoster, initialData]);
+
   // ------------------------------------------------------------- derivations
 
   const directory = useMemo(() => (raw ? buildDirectory(raw) : EMPTY_DIRECTORY), [raw]);
@@ -283,10 +308,19 @@ export const OpsProvider: React.FC<OpsProviderProps> = ({ children, client = api
   const rosters = useMemo(() => {
     const result = {} as AppState['rosters'];
     MONTH_LIST.forEach((m) => {
-      result[m] = { ...local.rosterMeta[m], matrix: applyOverrides(baseMatrices[m], local.overrides[m]) };
+      const server = serverRosters[m];
+      result[m] = server
+        ? {
+            status: server.status === 'DRAFT' ? 'DRAFT' : 'PUBLISHED',
+            version: server.version,
+            matrix: rosterMatrix(server),
+            lastGeneratedAt: new Date(server.generated_at).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }),
+            generatedBy: server.generated_by,
+          }
+        : { ...local.rosterMeta[m], matrix: applyOverrides(baseMatrices[m], local.overrides[m]) };
     });
     return result;
-  }, [baseMatrices, local.rosterMeta, local.overrides]);
+  }, [baseMatrices, local.rosterMeta, local.overrides, serverRosters]);
 
   const state: AppState = useMemo(
     () => ({
@@ -319,9 +353,15 @@ export const OpsProvider: React.FC<OpsProviderProps> = ({ children, client = api
   }, [state.activeMonth, today]);
   const activeRoster = state.rosters[state.activeMonth];
 
+  const activeServerRoster = serverRosters[state.activeMonth] ?? null;
   const conflicts = useMemo(
     () =>
-      detectConflicts(
+      activeServerRoster
+        ? rosterConflicts(activeServerRoster, state.activeMonth, state.brands, state.employees).map((c) => ({
+            ...c,
+            resolved: state.resolvedConflictIds.includes(c.id),
+          }))
+        : detectConflicts(
         state.activeMonth,
         activeRoster.matrix,
         state.employees,
@@ -332,6 +372,7 @@ export const OpsProvider: React.FC<OpsProviderProps> = ({ children, client = api
         state.backupAssignments,
       ),
     [
+      activeServerRoster,
       state.activeMonth,
       activeRoster.matrix,
       state.employees,
@@ -403,81 +444,125 @@ export const OpsProvider: React.FC<OpsProviderProps> = ({ children, client = api
     setLocal((prev) => ({ ...prev, activeMonth: month }));
   };
 
+  /** Runs one roster API call with the double-submit guard; returns the new roster or null. */
+  const rosterCall = async (month: MonthKey, run: () => Promise<ApiRoster>): Promise<ApiRoster | null> => {
+    if (savingRef.current) {
+      showToast('Still saving the previous change. Please wait.', 'info');
+      return null;
+    }
+    savingRef.current = true;
+    setIsSaving(true);
+    try {
+      const roster = await run();
+      setServerRosters((prev) => ({ ...prev, [month]: roster }));
+      return roster;
+    } catch (err) {
+      showToast(describeError(err), 'error');
+      return null;
+    } finally {
+      savingRef.current = false;
+      setIsSaving(false);
+    }
+  };
+
   const regenerateRoster = (monthArg?: MonthKey) => {
     const target = monthArg ?? state.activeMonth;
-    let shiftCount = 0;
-    Object.values(baseMatrices[target]).forEach((row) =>
-      row.forEach((c) => {
-        if (c === 'W') shiftCount++;
-      }),
-    );
-    setLocal((prev) => {
-      const nextVersion = prev.rosterMeta[target].version + 1;
-      const overrides = { ...prev.overrides };
-      delete overrides[target];
-      return {
-        ...prev,
-        activeMonth: target,
-        overrides,
-        rosterMeta: {
-          ...prev.rosterMeta,
-          [target]: {
-            status: 'DRAFT',
-            version: nextVersion,
-            lastGeneratedAt: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-            generatedBy: prev.settings.managerName,
-          },
-        },
-        activities: pushActivity(prev, {
-          icon: 'sparkles',
-          highlight: `${MONTHS[target].shortLabel} ${MONTHS[target].year} Draft v${nextVersion}`,
-          detail: `generated by ${prev.settings.managerName} (${shiftCount} shifts)`,
-        }),
-      };
+    setLocal((prev) => ({ ...prev, activeMonth: target }));
+    void rosterCall(target, () =>
+      client.rosters.generate({ month: `${target}-01`, generated_by: local.settings.managerName, preserve_manual: true }),
+    ).then((roster) => {
+      if (!roster) return;
+      addActivity({
+        icon: 'sparkles',
+        highlight: `${MONTHS[target].shortLabel} ${MONTHS[target].year} Draft v${roster.version}`,
+        detail: `generated by ${roster.generated_by} (${roster.summary.working_shifts} shifts, ${roster.summary.manual_cells} manual cells kept)`,
+      });
+      showToast(
+        `Roster v${roster.version} generated for ${MONTHS[target].label}: ${roster.summary.open_hard} hard conflict(s), ${roster.summary.open_soft} warning(s).`,
+        roster.summary.open_hard ? 'warning' : 'success',
+      );
     });
-    showToast(`Smart roster regenerated for ${MONTHS[target].label}.`, 'success');
   };
 
   const publishRoster = (monthArg?: MonthKey) => {
     const target = monthArg ?? state.activeMonth;
-    setLocal((prev) => {
-      const current = prev.rosterMeta[target];
-      return {
-        ...prev,
-        rosterMeta: { ...prev.rosterMeta, [target]: { ...current, status: 'PUBLISHED' } },
-        activities: pushActivity(prev, {
+    const server = serverRosters[target];
+    if (!server) {
+      showToast('Generate the roster first: only saved rosters can be published.', 'info');
+      return;
+    }
+    void rosterCall(target, () => client.rosters.publish(server.id, { published_by: local.settings.managerName })).then(
+      (roster) => {
+        if (!roster) return;
+        addActivity({
           icon: 'verified',
-          highlight: `${MONTHS[target].shortLabel} ${MONTHS[target].year} v${current.version}`,
+          highlight: `${MONTHS[target].shortLabel} ${MONTHS[target].year} v${roster.version}`,
           detail: `published for all ${state.pods.length} operational pods`,
-        }),
-      };
-    });
-    showToast(`${MONTHS[target].label} roster published.`, 'success');
+        });
+        showToast(`${MONTHS[target].label} roster published.`, 'success');
+      },
+    );
+  };
+
+  /** Saves one cell: to the backend roster when one exists, else as a local override. */
+  const saveCell = (month: MonthKey, employeeId: string, dayIndex: number, code: ShiftCode) => {
+    const server = serverRosters[month];
+    if (!server) {
+      setLocal((prev) => ({
+        ...prev,
+        overrides: setOverride(prev, month, employeeId, dayIndex, code),
+        rosterMeta: { ...prev.rosterMeta, [month]: { ...prev.rosterMeta[month], status: 'DRAFT' } },
+      }));
+      return Promise.resolve(true);
+    }
+    if (server.status !== 'DRAFT') {
+      showToast('This roster is published. Generate a new draft to make changes.', 'info');
+      return Promise.resolve(false);
+    }
+    const row = server.rows.find((r) => r.employee_code === employeeId);
+    if (!row) return Promise.resolve(false);
+    return rosterCall(month, () =>
+      client.rosters.editCell(server.id, {
+        employee_id: row.employee_id,
+        work_date: dateInMonth(month, dayIndex + 1),
+        status: code,
+        changed_by: local.settings.managerName,
+      }),
+    ).then((roster) => roster !== null);
   };
 
   const cycleCellStatus = (employeeId: string, dayIndex: number) => {
     const month = state.activeMonth;
     const cur = rosters[month].matrix[employeeId]?.[dayIndex] || 'W';
     const next = STATUS_CYCLE[(STATUS_CYCLE.indexOf(cur) + 1) % STATUS_CYCLE.length];
-    setLocal((prev) => ({
-      ...prev,
-      overrides: setOverride(prev, month, employeeId, dayIndex, next),
-      rosterMeta: { ...prev.rosterMeta, [month]: { ...prev.rosterMeta[month], status: 'DRAFT' } },
-    }));
+    void saveCell(month, employeeId, dayIndex, next);
   };
 
   const setCellStatus = (employeeId: string, dayIndex: number, code: ShiftCode) => {
-    const month = state.activeMonth;
-    setLocal((prev) => ({
-      ...prev,
-      overrides: setOverride(prev, month, employeeId, dayIndex, code),
-      rosterMeta: { ...prev.rosterMeta, [month]: { ...prev.rosterMeta[month], status: 'DRAFT' } },
-    }));
+    void saveCell(state.activeMonth, employeeId, dayIndex, code);
   };
 
   const assignSuggestedBackup = (conflict: ConflictItem) => {
+    if (!conflict.suggestedBackupId) {
+      showToast('No eligible backup is available for this gap.', 'warning');
+      return;
+    }
+    const month = conflict.month;
+    if (serverRosters[month]) {
+      void (async () => {
+        for (const d of conflict.days) {
+          if (!(await saveCell(month, conflict.suggestedBackupId, d - 1, 'W'))) return;
+        }
+        addActivity({
+          icon: 'verified',
+          highlight: conflict.suggestedBackupName,
+          detail: `rostered to cover ${conflict.brandName}`,
+        });
+        showToast(`${conflict.suggestedBackupName} rostered to cover ${conflict.brandName}. Roster re-validated.`, 'success');
+      })();
+      return;
+    }
     setLocal((prev) => {
-      const month = conflict.month;
       let overrides = prev.overrides;
       conflict.days.forEach((d) => {
         overrides = setOverride({ ...prev, overrides }, month, conflict.suggestedBackupId, d - 1, 'W');
@@ -546,6 +631,7 @@ export const OpsProvider: React.FC<OpsProviderProps> = ({ children, client = api
     try {
       const warnings = (await run(raw)) || [];
       after?.();
+      setServerRosters({}); // re-fetch saved rosters (their validation may have changed)
       try {
         await refresh();
       } catch (err) {

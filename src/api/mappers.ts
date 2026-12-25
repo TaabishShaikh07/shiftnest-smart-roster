@@ -12,13 +12,16 @@
 import type {
   Brand,
   CalendarModel,
+  ConflictItem,
   Employee,
   EmployeeStatus,
   Holiday,
   LeaveRequest,
+  MonthKey,
   Pod,
   ProcessCode,
   ProcessInfo,
+  ShiftCode,
   StaffingModel,
 } from '../types/roster';
 import { dateInMonth, monthOf, splitRangeByMonth } from '../utils/dates';
@@ -42,6 +45,7 @@ import type {
   ApiPod,
   ApiPriority,
   ApiProcess,
+  ApiRoster,
   ApiStaffingModel,
   ApiWeeklyOffRule,
 } from './types';
@@ -646,4 +650,53 @@ export function planWeeklyOff(rules: ApiWeeklyOffRule[], nextDay: number): Weekl
   }
   if (preferred.length) return { kind: 'update', id: preferred[0].id, day: nextDay };
   return { kind: 'create', day: nextDay };
+}
+
+// ---------------------------------------------------------------------------
+// Backend rosters -> roster grid and Conflict Center items
+// ---------------------------------------------------------------------------
+
+/** Employee code -> one status per day, the matrix shape the screens use. */
+export function rosterMatrix(roster: ApiRoster): Record<string, ShiftCode[]> {
+  return Object.fromEntries(roster.rows.map((r) => [r.employee_code, [...r.statuses]]));
+}
+
+const GAP_CODES = new Set(['UNCOVERED_DAY', 'UNDERSTAFFED']);
+
+/**
+ * OPEN HARD issues from the backend validator as Conflict Center items. Gaps
+ * suggest the validator's first backup candidate; employee-level conflicts
+ * (leave clash, fixed off worked, invalid assignment) point at that employee.
+ */
+export function rosterConflicts(
+  roster: ApiRoster,
+  month: MonthKey,
+  brands: Brand[],
+  employees: Employee[],
+): ConflictItem[] {
+  const byCode = new Map(employees.map((e) => [e.id, e]));
+  const byApiId = new Map(employees.map((e) => [e.apiId, e]));
+  return roster.issues
+    .filter((i) => i.status === 'OPEN' && i.severity === 'HARD')
+    .map((i) => {
+      const brand = brands.find((b) => b.name === i.brand_name);
+      const subject = i.employee_id != null ? byApiId.get(i.employee_id) : undefined;
+      const backup = byCode.get(i.details.suggested_backups?.[0] ?? '');
+      const gap = GAP_CODES.has(i.issue_code);
+      return {
+        id: `issue-${i.id}`,
+        month,
+        brandName: i.brand_name ? `${i.brand_name}${i.process_code ? ` / ${processCodeFromApi(i.process_code)}` : ''}` : subject?.brand ?? '—',
+        pod: brand?.pod ?? subject?.pod ?? '',
+        employeeId: subject?.id ?? backup?.id ?? '',
+        employeeName: subject?.name ?? (gap ? 'Unstaffed' : ''),
+        days: [Number(i.issue_date.slice(8, 10))],
+        severity: i.issue_code === 'UNDERSTAFFED' ? 'Warning' : 'Critical',
+        reason: gap && !backup ? `${i.message} No eligible backup is available.` : i.message,
+        suggestedBackupId: backup?.id ?? '',
+        suggestedBackupName: backup?.name ?? 'No eligible backup',
+        suggestedBackupPod: backup?.pod ?? '',
+        type: gap ? 'Understaffed Day' : 'Single-Resource Leave',
+      } satisfies ConflictItem;
+    });
 }

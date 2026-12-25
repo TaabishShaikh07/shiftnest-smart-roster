@@ -120,3 +120,37 @@ class CompOffService(CrudService[CompOff]):
     resource = "Comp-off"
     repository_class = CompOffRepository
     model = CompOff
+
+
+# --------------------------------------------------------------------------- #
+# Brand processes and coverage requirements
+# --------------------------------------------------------------------------- #
+
+from app.repositories.brand_processes import (  # noqa: E402
+    BrandProcessRepository,
+    CoverageRequirementRepository,
+)
+from app.schemas.brand_processes import BrandProcess as BrandProcessRecord  # noqa: E402
+from app.schemas.brand_processes import CoverageRequirement  # noqa: E402
+
+
+class BrandProcessService(CrudService[BrandProcessRecord]):
+    resource = "Brand process"
+    repository_class = BrandProcessRepository
+    model = BrandProcessRecord
+
+    def before_update(self, record_id: int, changes: dict[str, Any]) -> None:
+        if "shift_start" in changes or "shift_end" in changes:
+            row = self.repo.lock(record_id)
+            if row is None:
+                return
+            start = changes.get("shift_start", row["shift_start"])
+            end = changes.get("shift_end", row["shift_end"])
+            if end <= start:
+                raise InvalidInput("shift_end must be after shift_start.", field="shift_end")
+
+
+class CoverageRequirementService(CrudService[CoverageRequirement]):
+    resource = "Coverage requirement"
+    repository_class = CoverageRequirementRepository
+    model = CoverageRequirement

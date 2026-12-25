@@ -117,8 +117,19 @@ describe('operations', () => {
       'POST /holidays {"holiday_date":"2027-03-01","name":"Founders Day"}',
       'DELETE /holidays/1',
       'POST /brands {"code":"GLOWCRAFTD2C","name":"GlowCraft D2C","pod_id":2,"category":null}',
-      // Only the stored field is sent; the derived calendar is not.
+      // AuraFit already runs Mon-Sat, so only the brand field changes.
       'PATCH /brands/12 {"category":"Lifestyle"}',
+    ]);
+  });
+
+  it('saves calendar and minimum staff on every process of the brand', async () => {
+    const { client, log } = recordingClient();
+    const glow = dir.brands.find((b) => b.name === 'GlowCraft D2C')!;
+    await ops.updateBrand(client, raw, glow, { ...glow, calendarModel: 'MON_SAT_EX_HOL', minDailyStaff: 3 });
+    expect(log).toEqual([
+      'PATCH /brand-processes/100 {"calendar_type":"MON_SAT_EXCEPT_HOLIDAYS","min_staff":3}',
+      'PATCH /brand-processes/101 {"calendar_type":"MON_SAT_EXCEPT_HOLIDAYS","min_staff":3}',
+      'PATCH /brand-processes/102 {"calendar_type":"MON_SAT_EXCEPT_HOLIDAYS","min_staff":3}',
     ]);
   });
 });

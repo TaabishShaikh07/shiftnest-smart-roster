@@ -162,15 +162,35 @@ export async function createBrand(client: ApiClient, raw: RawData, form: Omit<Br
   });
 }
 
-/** Saves name, pod and category; the other brand fields are derived. */
+const CALENDAR_TO_API: Record<Brand['calendarModel'], string> = {
+  '365': 'ALL_DAYS',
+  DAILY_EX_HOL: 'DAILY_EXCEPT_HOLIDAYS',
+  MON_SAT_EX_HOL: 'MON_SAT_EXCEPT_HOLIDAYS',
+};
+
+/**
+ * Saves name, pod and category on the brand, and the operating calendar and
+ * minimum daily staff on every one of the brand's processes. Staffing model
+ * and primary owner stay derived from assignments.
+ */
 export async function updateBrand(client: ApiClient, raw: RawData, prev: Brand, next: Brand) {
   const brandId = requireId(prev.apiId, prev.name);
   const body: { name?: string; pod_id?: ApiId; category?: string | null } = {};
   if (next.name.trim() !== prev.name) body.name = next.name.trim();
   if (next.pod !== prev.pod) body.pod_id = podIdByName(raw, next.pod);
   if (next.category.trim() !== prev.category) body.category = next.category.trim() || null;
-  if (!Object.keys(body).length) return null;
-  return client.brands.update(brandId, body);
+  const bpChanges: { calendar_type?: string; min_staff?: number } = {};
+  if (next.calendarModel !== prev.calendarModel) bpChanges.calendar_type = CALENDAR_TO_API[next.calendarModel];
+  if (next.minDailyStaff !== prev.minDailyStaff) bpChanges.min_staff = next.minDailyStaff;
+  const processes = raw.brands.find((b) => b.id === brandId)?.processes ?? [];
+  if (Object.keys(bpChanges).length && !processes.length) {
+    throw new Error(`${prev.name} has no processes yet, so its calendar and minimum staff cannot be set.`);
+  }
+  if (Object.keys(body).length) await client.brands.update(brandId, body);
+  for (const bp of processes) {
+    if (Object.keys(bpChanges).length) await client.brandProcesses.update(bp.id, bpChanges);
+  }
+  return null;
 }
 
 export async function createLeave(

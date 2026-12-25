@@ -631,14 +631,25 @@ export const BrandsView: React.FC = () => {
                 onChange={(e) =>
                   setForm({ ...form, calendarModel: e.target.value as CalendarModel })
                 }
-                disabled
-                title="Derived from the brand processes and assignments stored in the database"
+                title="Applied to every process of this brand"
                 className="px-3 py-2 rounded border border-outline-variant bg-surface font-body text-body-md text-on-surface disabled:opacity-60"
               >
                 <option value="365">365-Day</option>
                 <option value="DAILY_EX_HOL">Daily ex. Hol</option>
                 <option value="MON_SAT_EX_HOL">Sun &amp; Hol Off</option>
               </select>
+            </label>
+            <label className="flex flex-col gap-1">
+              <span className="font-label text-label-md text-on-surface-variant">Min Daily Staff</span>
+              <input
+                type="number"
+                min={1}
+                max={20}
+                value={form.minDailyStaff}
+                onChange={(e) => setForm({ ...form, minDailyStaff: Math.max(1, Math.min(20, Number(e.target.value) || 1)) })}
+                title="Applied to every process of this brand"
+                className="px-3 py-2 rounded border border-outline-variant bg-surface font-mono text-mono-sm text-on-surface"
+              />
             </label>
             <label className="flex flex-col gap-1">
               <span className="font-label text-label-md text-on-surface-variant">Primary Owner</span>

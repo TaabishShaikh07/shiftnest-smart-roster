@@ -33,6 +33,8 @@ import type {
   ApiLeaveUpdate,
   ApiPod,
   ApiProcess,
+  ApiRoster,
+  ApiShiftStatus,
   ApiWeeklyOffCreate,
   ApiWeeklyOffRule,
   ApiWeeklyOffType,
@@ -202,6 +204,10 @@ export function createApiClient(options: ApiClientOptions = {}) {
     processes: {
       list: () => listAll<ApiProcess>('/processes'),
     },
+    brandProcesses: {
+      update: (id: ApiId, body: { calendar_type?: string; min_staff?: number; is_active?: boolean }) =>
+        patch<unknown>(`/brand-processes/${id}`, body),
+    },
     assignments: {
       list: (query?: { employee_id?: ApiId; brand_id?: ApiId; assignment_role?: ApiAssignmentRole }) =>
         listAll<ApiAssignment>('/assignments', query),
@@ -236,6 +242,26 @@ export function createApiClient(options: ApiClientOptions = {}) {
       create: (body: ApiCompOffCreate) => post<ApiCompOff>('/comp-offs', body),
       update: (id: ApiId, body: ApiCompOffUpdate) => patch<ApiCompOff>(`/comp-offs/${id}`, body),
       remove: (id: ApiId) => del(`/comp-offs/${id}`),
+    },
+    rosters: {
+      /** Latest version for the month, or null when none was generated yet. */
+      latest: async (month: string): Promise<ApiRoster | null> => {
+        try {
+          return await get<ApiRoster>('/rosters/latest', { month });
+        } catch (err) {
+          if (err instanceof ApiError && err.status === 404 && err.code === 'not_found') return null;
+          throw err;
+        }
+      },
+      generate: (body: { month: string; generated_by?: string; preserve_manual?: boolean }) =>
+        post<ApiRoster>('/rosters/generate', body),
+      editCell: (
+        id: ApiId,
+        body: { employee_id: ApiId; work_date: string; status: ApiShiftStatus; changed_by?: string; note?: string },
+      ) => patch<ApiRoster>(`/rosters/${id}/entries`, body),
+      validate: (id: ApiId) => post<ApiRoster>(`/rosters/${id}/validate`, {}),
+      publish: (id: ApiId, body: { published_by?: string; force?: boolean } = {}) =>
+        post<ApiRoster>(`/rosters/${id}/publish`, body),
     },
     dashboard: {
       summary: (asOf?: string) => get<ApiDashboardSummary>('/dashboard/summary', { as_of: asOf }),

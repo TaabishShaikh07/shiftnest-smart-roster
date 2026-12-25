@@ -314,3 +314,46 @@ export interface ApiDashboardSummary {
   };
   rosters: { draft: number; published: number; archived: number };
 }
+
+// --------------------------------------------------------------------------
+// Rosters (scheduling engine)
+// --------------------------------------------------------------------------
+
+export type ApiShiftStatus = 'W' | 'WO' | 'L' | 'H' | 'CO';
+
+export interface ApiRosterIssue {
+  id: ApiId;
+  issue_date: string;
+  severity: 'HARD' | 'SOFT';
+  issue_code: string;
+  brand_process_id: ApiId | null;
+  employee_id: ApiId | null;
+  employee_code: string | null;
+  brand_name: string | null;
+  process_code: string | null;
+  message: string;
+  details: { suggested_backups?: string[]; required?: number; staffed?: number } & Record<string, unknown>;
+  status: 'OPEN' | 'ACKNOWLEDGED' | 'RESOLVED';
+  resolution_note: string | null;
+}
+
+export interface ApiRoster {
+  id: ApiId;
+  month: string;
+  version: number;
+  status: 'DRAFT' | 'PUBLISHED' | 'ARCHIVED';
+  based_on_roster_id: ApiId | null;
+  generated_by: string;
+  generated_at: string;
+  published_at: string | null;
+  days_in_month: number;
+  rows: {
+    employee_id: ApiId;
+    employee_code: string;
+    employee_name: string;
+    statuses: ApiShiftStatus[];
+    manual_days: number[];
+  }[];
+  issues: ApiRosterIssue[];
+  summary: { open_hard: number; open_soft: number; manual_cells: number; working_shifts: number };
+}
