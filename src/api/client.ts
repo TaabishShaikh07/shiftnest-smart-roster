@@ -5,6 +5,10 @@
  *   proxies `/api` to uvicorn (see vite.config.ts); in production Vercel
  *   rewrites `/api` to the Python function. The browser never talks to the
  *   database and this file holds no credentials or keys.
+ * - Signing in sets an HttpOnly session cookie that JavaScript cannot read;
+ *   the browser sends it automatically on same-origin requests. Every request
+ *   also carries the `X-Requested-With` header the backend requires on
+ *   changes (CSRF protection). A 401 is reported through `onUnauthorized`.
  * - Every non-2xx response becomes an `ApiError` carrying the backend's
  *   `{"error": {code, message, field}}` payload, so screens can show the
  *   backend's own message.
@@ -35,6 +39,7 @@ import type {
   ApiProcess,
   ApiRoster,
   ApiShiftStatus,
+  ApiUser,
   ApiWeeklyOffCreate,
   ApiWeeklyOffRule,
   ApiWeeklyOffType,
@@ -78,7 +83,15 @@ export interface ApiClientOptions {
   /** Injected for tests; defaults to the global fetch. */
   fetchImpl?: typeof fetch;
   timeoutMs?: number;
+  /** Called when the server answers 401 (no session or it expired), except for sign-in itself. */
+  onUnauthorized?: () => void;
 }
+
+/** Header the backend requires on every change (see backend app/auth/deps.py). */
+export const CSRF_HEADER = { 'X-Requested-With': 'DataStraw' } as const;
+
+/** Window event the default client fires on a 401, so the app can show the sign-in screen. */
+export const UNAUTHORIZED_EVENT = 'datastraw:unauthorized';
 
 function buildQuery(query?: Query): string {
   if (!query) return '';
@@ -107,9 +120,10 @@ export function createApiClient(options: ApiClientOptions = {}) {
     try {
       response = await fetchImpl(`${baseUrl}/api${path}${buildQuery(query)}`, {
         method,
-        headers: body === undefined ? { Accept: 'application/json' } : {
+        headers: body === undefined ? { Accept: 'application/json', ...CSRF_HEADER } : {
           Accept: 'application/json',
           'Content-Type': 'application/json',
+          ...CSRF_HEADER,
         },
         body: body === undefined ? undefined : JSON.stringify(body),
         signal: controller.signal,
@@ -140,6 +154,7 @@ export function createApiClient(options: ApiClientOptions = {}) {
     }
 
     if (!response.ok) {
+      if (response.status === 401 && path !== '/auth/login') options.onUnauthorized?.();
       if (isErrorBody(payload)) {
         const { code, message, field } = payload.error;
         throw new ApiError(response.status, code || 'error', message, field ?? null);
@@ -243,6 +258,11 @@ export function createApiClient(options: ApiClientOptions = {}) {
       update: (id: ApiId, body: ApiCompOffUpdate) => patch<ApiCompOff>(`/comp-offs/${id}`, body),
       remove: (id: ApiId) => del(`/comp-offs/${id}`),
     },
+    auth: {
+      login: (username: string, password: string) => post<ApiUser>('/auth/login', { username, password }),
+      logout: () => post<void>('/auth/logout', {}),
+      me: () => get<ApiUser>('/auth/me'),
+    },
     rosters: {
       /** Latest version for the month, or null when none was generated yet. */
       latest: async (month: string): Promise<ApiRoster | null> => {
@@ -253,19 +273,19 @@ export function createApiClient(options: ApiClientOptions = {}) {
           throw err;
         }
       },
-      generate: (body: { month: string; generated_by?: string; preserve_manual?: boolean }) =>
+      generate: (body: { month: string; preserve_manual?: boolean }) =>
         post<ApiRoster>('/rosters/generate', body),
       editCell: (
         id: ApiId,
-        body: { employee_id: ApiId; work_date: string; status: ApiShiftStatus; changed_by?: string; note?: string },
+        body: { employee_id: ApiId; work_date: string; status: ApiShiftStatus; note?: string },
       ) => patch<ApiRoster>(`/rosters/${id}/entries`, body),
       updateIssue: (
         id: ApiId,
         issueId: ApiId,
-        body: { status: 'OPEN' | 'ACKNOWLEDGED' | 'RESOLVED'; resolution_note?: string; changed_by?: string },
+        body: { status: 'OPEN' | 'ACKNOWLEDGED' | 'RESOLVED'; resolution_note?: string },
       ) => patch<ApiRoster>(`/rosters/${id}/issues/${issueId}`, body),
       validate: (id: ApiId) => post<ApiRoster>(`/rosters/${id}/validate`, {}),
-      publish: (id: ApiId, body: { published_by?: string; force?: boolean } = {}) =>
+      publish: (id: ApiId, body: { force?: boolean } = {}) =>
         post<ApiRoster>(`/rosters/${id}/publish`, body),
     },
     dashboard: {
@@ -277,4 +297,8 @@ export function createApiClient(options: ApiClientOptions = {}) {
 export type ApiClient = ReturnType<typeof createApiClient>;
 
 /** The client the app uses: same-origin `/api`. */
-export const api = createApiClient();
+export const api = createApiClient({
+  onUnauthorized: () => {
+    if (typeof window !== 'undefined') window.dispatchEvent(new Event(UNAUTHORIZED_EVENT));
+  },
+});

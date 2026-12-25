@@ -4,13 +4,17 @@
  * Skipped unless API_INTEGRATION_URL points at a FastAPI server whose
  * database holds the Supabase seed (supabase/seed.sql), for example:
  *
- *   API_INTEGRATION_URL=http://127.0.0.1:8000 npm test
+ *   API_INTEGRATION_URL=http://127.0.0.1:8000 API_INTEGRATION_USER=... \
+ *   API_INTEGRATION_PASSWORD=... npm test
+ *
+ * The user must be a MANAGER (the test creates, edits and deletes records).
  *
  * Use a disposable or local database: the test creates records and deletes
  * them again at the end, even when an assertion fails.
  */
-import { afterAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { ApiError, createApiClient } from './client';
+import { cookieFetch, signIn } from './liveSession';
 import { buildDirectory, type RawData } from './mappers';
 import * as ops from './operations';
 
@@ -18,7 +22,7 @@ import * as ops from './operations';
 declare const process: { env: Record<string, string | undefined> };
 
 const baseUrl = process.env.API_INTEGRATION_URL;
-const client = createApiClient({ baseUrl: baseUrl ?? 'http://unused' });
+const client = createApiClient({ baseUrl: baseUrl ?? 'http://unused', fetchImpl: cookieFetch() });
 
 const cleanup: (() => Promise<unknown>)[] = [];
 afterAll(async () => {
@@ -37,6 +41,20 @@ async function load(): Promise<{ raw: RawData; dir: ReturnType<typeof buildDirec
 }
 
 describe.skipIf(!baseUrl)('frontend API layer against the real backend', () => {
+  beforeAll(async () => {
+    const user = await signIn(client);
+    expect(user.role).toBe('MANAGER');
+  });
+
+  it('refuses requests without a session', async () => {
+    const anonymous = createApiClient({ baseUrl });
+    const err = await anonymous.employees.list().catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(ApiError);
+    expect((err as ApiError).status).toBe(401);
+    const wrong = await anonymous.auth.login('nobody.here', 'not a password').catch((e: unknown) => e);
+    expect((wrong as ApiError).code).toBe('invalid_credentials');
+  });
+
   it('loads the seed data and matches the dashboard computed in SQL', async () => {
     const { raw, dir } = await load();
     expect(raw.pods.map((p) => p.code)).toEqual(['ALPHA', 'BRAVO', 'CHARLIE', 'DELTA', 'ECHO']);

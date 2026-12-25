@@ -18,6 +18,8 @@ import {
   ReportsView,
   SettingsView,
 } from './components/OperationsViews';
+import { AuthGate } from './components/LoginView';
+import { AuthProvider } from './context/AuthContext';
 import { OpsProvider, useOps } from './context/OpsContext';
 
 const ActiveView: React.FC = () => {
@@ -57,12 +59,16 @@ const ActiveView: React.FC = () => {
 
 export default function App() {
   return (
-    <OpsProvider>
-      <Layout>
-        <DataGate>
-          <ActiveView />
-        </DataGate>
-      </Layout>
-    </OpsProvider>
+    <AuthProvider>
+      <AuthGate>
+        <OpsProvider>
+          <Layout>
+            <DataGate>
+              <ActiveView />
+            </DataGate>
+          </Layout>
+        </OpsProvider>
+      </AuthGate>
+    </AuthProvider>
   );
 }

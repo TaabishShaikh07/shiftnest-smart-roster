@@ -9,5 +9,8 @@ export default defineConfig({
     environment: 'node',
     // Live-backend tests share one database: run files one at a time then.
     fileParallelism: !process.env.API_INTEGRATION_URL,
+    // Each live step makes dozens of real requests (each also checks the
+    // session), which can exceed the 5 s default on a slow local database.
+    testTimeout: process.env.API_INTEGRATION_URL ? 30_000 : 5_000,
   },
 });

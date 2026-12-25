@@ -12,6 +12,7 @@ import React from 'react';
 import { renderToString } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { createApiClient } from '../api/client';
+import { liveClient, signIn } from '../api/liveSession';
 import { buildFixture } from '../api/fixtures';
 import type { RawData } from '../api/mappers';
 import { loadDashboard, loadRawData } from '../api/operations';
@@ -172,7 +173,8 @@ const baseUrl = process.env.API_INTEGRATION_URL;
 
 describe.skipIf(!baseUrl)('screens with live backend data', () => {
   it('renders every screen with the seed data', async () => {
-    const client = createApiClient({ baseUrl });
+    const client = liveClient(baseUrl!);
+    await signIn(client);
     const [raw, dashboard] = await Promise.all([loadRawData(client), loadDashboard(client)]);
     for (const [, Screen] of SCREENS) {
       expect(() => render(Screen, raw, dashboard)).not.toThrow();

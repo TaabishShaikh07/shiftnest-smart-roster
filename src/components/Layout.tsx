@@ -24,10 +24,19 @@ import {
   UserCheck,
   Users,
   X,
+  LogOut,
 } from 'lucide-react';
+import type { ApiRole } from '../api/types';
+import { useAuth } from '../context/AuthContext';
 import { useOps } from '../context/OpsContext';
 import { MONTH_LIST, MONTHS } from '../data/seedData';
 import { formatLeaveDates } from '../utils/dates';
+
+const ROLE_LABEL: Record<ApiRole, string> = {
+  VIEWER: 'Viewer (read only)',
+  PLANNER: 'Roster Planner',
+  MANAGER: 'Operations Manager',
+};
 import { MonthKey, NavRoute } from '../types/roster';
 
 interface NavItem {
@@ -95,7 +104,11 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
     setMobileOpen(false);
   };
 
-  const initials = state.settings.managerName
+  const auth = useAuth();
+  const signedIn = auth?.auth.status === 'signed-in' ? auth.auth.user : null;
+  const userName = signedIn?.display_name ?? state.settings.managerName;
+  const userRole = signedIn ? ROLE_LABEL[signedIn.role] : state.settings.managerRole;
+  const initials = userName
     .split(' ')
     .map((p) => p[0])
     .join('')
@@ -220,12 +233,23 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
             {(!collapsed || mobileOpen) && (
               <div className="flex flex-col overflow-hidden whitespace-nowrap">
                 <span className="font-label text-label-md text-on-sidebar truncate">
-                  {state.settings.managerName}
+                  {userName}
                 </span>
                 <span className="font-label text-label-sm text-sidebar-muted truncate">
-                  {state.settings.managerRole}
+                  {userRole}
                 </span>
               </div>
+            )}
+            {signedIn && (!collapsed || mobileOpen) && (
+              <button
+                type="button"
+                onClick={() => void auth?.logout()}
+                title="Sign out"
+                aria-label="Sign out"
+                className="ml-auto p-1.5 rounded text-sidebar-muted hover:text-on-sidebar hover:bg-sidebar-active cursor-pointer"
+              >
+                <LogOut className="w-4 h-4" aria-hidden="true" />
+              </button>
             )}
           </div>
         </div>

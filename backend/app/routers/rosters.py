@@ -5,8 +5,10 @@ from __future__ import annotations
 from datetime import date
 from typing import Any
 
-from fastapi import APIRouter, Path, Query
+from fastapi import APIRouter, Depends, Path, Query
 
+from app.auth.deps import CurrentUserDep, ensure, require
+from app.auth.permissions import Permission
 from app.errors import COMMON_ERROR_RESPONSES
 from app.routers.deps import DbDep, RecordId
 from app.schemas.common import MAX_BIGINT
@@ -21,11 +23,12 @@ def list_rosters(db: DbDep, month: date | None = None) -> list[dict[str, Any]]:
     return RosterService(db).list(month)
 
 
-@router.post("/generate", status_code=201, summary="Generate a new roster version for a month")
-def generate_roster(db: DbDep, body: RosterGenerate) -> dict[str, Any]:
+@router.post("/generate", status_code=201, summary="Generate a new roster version for a month",
+             dependencies=[Depends(require(Permission.GENERATE))])
+def generate_roster(db: DbDep, body: RosterGenerate, user: CurrentUserDep) -> dict[str, Any]:
     """Runs the scheduling engine and the validator. Manual cells of the latest
     version are kept (and re-validated) unless preserve_manual is false."""
-    return RosterService(db).generate(body.month, body.generated_by, preserve_manual=body.preserve_manual)
+    return RosterService(db).generate(body.month, user.display_name, preserve_manual=body.preserve_manual)
 
 
 @router.get("/latest", summary="Latest roster version for a month")
@@ -39,9 +42,9 @@ def get_roster(db: DbDep, roster_id: RecordId) -> dict[str, Any]:
 
 
 @router.patch("/{roster_id}/entries", summary="Manually edit one cell (locks it)")
-def edit_cell(db: DbDep, roster_id: RecordId, body: RosterCellEdit) -> dict[str, Any]:
+def edit_cell(db: DbDep, roster_id: RecordId, body: RosterCellEdit, user: CurrentUserDep) -> dict[str, Any]:
     return RosterService(db).edit_cell(roster_id, body.employee_id, body.work_date, body.status,
-                                       body.changed_by, body.note)
+                                       user.display_name, body.note)
 
 
 @router.post("/{roster_id}/validate", summary="Re-run validation")
@@ -51,17 +54,21 @@ def validate_roster(db: DbDep, roster_id: RecordId) -> dict[str, Any]:
 
 @router.patch("/{roster_id}/issues/{issue_id}", summary="Acknowledge, resolve or reopen an issue")
 def update_issue(
-    db: DbDep, roster_id: RecordId, body: RosterIssueUpdate, issue_id: int = Path(gt=0, le=MAX_BIGINT)
+    db: DbDep, roster_id: RecordId, body: RosterIssueUpdate, user: CurrentUserDep,
+    issue_id: int = Path(gt=0, le=MAX_BIGINT),
 ) -> dict[str, Any]:
     """Acknowledged/resolved issues need a note, are kept on re-validation and
-    do not block publishing; the decision is recorded in the change history."""
+    do not block publishing; the decision is recorded in the change history.
+    ACKNOWLEDGED needs the acknowledge permission; RESOLVED or reopening needs resolve."""
+    ensure(user, Permission.ACKNOWLEDGE if body.status == "ACKNOWLEDGED" else Permission.RESOLVE)
     return RosterService(db).set_issue_status(roster_id, issue_id, body.status, body.resolution_note,
-                                              body.changed_by)
+                                              user.display_name)
 
 
-@router.post("/{roster_id}/publish", summary="Publish a draft roster")
-def publish_roster(db: DbDep, roster_id: RecordId, body: RosterPublish) -> dict[str, Any]:
-    return RosterService(db).publish(roster_id, body.published_by, force=body.force)
+@router.post("/{roster_id}/publish", summary="Publish a draft roster",
+             dependencies=[Depends(require(Permission.PUBLISH))])
+def publish_roster(db: DbDep, roster_id: RecordId, body: RosterPublish, user: CurrentUserDep) -> dict[str, Any]:
+    return RosterService(db).publish(roster_id, user.display_name, force=body.force)
 
 
 @router.get("/{roster_id}/changes", summary="Audit trail of a roster")

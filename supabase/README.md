@@ -3,7 +3,8 @@
 ```
 supabase/
 ├── migrations/
-│   └── 20261225120000_initial_schema.sql   # all tables, constraints, indexes, RLS
+│   ├── 20261225120000_initial_schema.sql   # all tables, constraints, indexes, RLS
+│   └── 20261226090000_auth.sql             # app users + login sessions (RLS, no policies)
 ├── seed.sql                                # realistic sample dataset
 └── tests/
     ├── 01_constraints.sql                  # proves the schema rejects invalid data
@@ -20,12 +21,14 @@ All four files are **safe to run more than once**:
 
 1. Create a free project at [supabase.com](https://supabase.com) (New project, then pick a region close to you).
 2. Open **SQL Editor**, click **New query**, paste the whole of
-   `migrations/20261225120000_initial_schema.sql` and click **Run**.
+   `migrations/20261225120000_initial_schema.sql` and click **Run**. Then do the
+   same with `migrations/20261226090000_auth.sql`.
 3. In a new query, paste `seed.sql` and click **Run**.
 4. Optional: run `tests/01_constraints.sql`, then `tests/02_seed_checks.sql`.
    Each one either ends with a results table (all passed) or stops with an error
    listing exactly what failed.
-5. Check **Table Editor**: you should see 16 tables, 34 employees and 25 brands.
+5. Check **Table Editor**: you should see 18 tables, 34 employees and 25 brands.
+   No users are seeded: create them with `python -m app.cli create-user` (see backend/README.md).
 
 ## Connecting the backend (from Phase 3)
 

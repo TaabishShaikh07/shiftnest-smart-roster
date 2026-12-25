@@ -58,6 +58,22 @@ On macOS or Linux, use `.venv/bin/python` instead of `.venv/Scripts/python`.
 .venv/Scripts/python -m uvicorn app.main:app --reload --port 8000 --env-file ../.env
 ```
 
+### 3. Create a user (there is no sign-up page)
+
+Users are created only with this command (password prompted twice, hidden;
+at least 12 characters, must not contain the username):
+
+```bash
+set -a; . ../.env; set +a            # load DATABASE_URL into this shell (Git Bash)
+.venv/Scripts/python -m app.cli create-user --username priya --display-name "Priya Shah" --role MANAGER
+.venv/Scripts/python -m app.cli set-password --username priya       # also signs them out everywhere
+.venv/Scripts/python -m app.cli deactivate-user --username priya    # also signs them out everywhere
+```
+
+Roles: `VIEWER` (read only), `PLANNER` (edit data, generate rosters, edit
+cells, acknowledge issues), `MANAGER` (everything, including resolving issues
+and publishing). Then sign in at http://localhost:3000.
+
 In a second terminal, start the frontend from the project root with `npm run dev`
 (http://localhost:3000). Vite proxies `/api/*` to port 8000, so the browser talks
 to one origin and no CORS setup is needed.
@@ -91,72 +107,63 @@ answer `503` with the reason.
 
 ## Security: what is and is not implemented
 
-Implemented:
+Implemented and tested (`tests/test_auth.py`, plus live checks):
+* **Sign-in with server-side sessions.** `POST /api/auth/login` checks the
+  password (PBKDF2-HMAC-SHA256, 600,000 iterations, random salt, constant-time
+  comparison; Python standard library only) and sets a random 256-bit token in
+  an `HttpOnly`, `SameSite=Strict`, `Path=/api` cookie (`Secure` when
+  `APP_ENV=production`). JavaScript cannot read it. The database stores only
+  the token's SHA-256. Sessions expire after `SESSION_TTL_HOURS` (default 8);
+  `POST /api/auth/logout` deletes the session on the server.
+* **Brute-force protection per account:** 5 wrong passwords lock the account
+  for 15 minutes. Unknown user, wrong password, locked and deactivated
+  accounts all get the same `401 invalid_credentials` answer, with the same
+  hashing work, so responses do not reveal which accounts exist.
+* **Protected by default.** Every router except health and auth is mounted with
+  the `authorize` dependency (`app/main.py`), so a new endpoint cannot be
+  public by accident; a test calls every route without a session and expects 401.
+* **Role-based authorization** (`app/auth/permissions.py`, enforced on the server):
+
+  | Operation | VIEWER | PLANNER | MANAGER |
+  |---|:-:|:-:|:-:|
+  | Read anything (GET) | ✓ | ✓ | ✓ |
+  | Create / edit / delete data, edit roster cells, re-validate | | ✓ | ✓ |
+  | Generate a roster | | ✓ | ✓ |
+  | Acknowledge a roster issue | | ✓ | ✓ |
+  | Resolve or reopen an issue | | | ✓ |
+  | Publish (also `force` with open conflicts) | | | ✓ |
+
+  Not signed in: `401 not_authenticated`. Signed in without permission: `403 forbidden`.
+* **CSRF protection:** besides the SameSite=Strict cookie, every non-GET request
+  must carry `X-Requested-With: DataStraw` (the frontend client always sends
+  it). Browsers cannot add that header cross-site without a CORS preflight,
+  and this API allows none.
+* **Audit attribution from the session:** who generated, edited, acknowledged
+  or published a roster is the signed-in user; the request cannot set it.
+* No user API: accounts and roles are managed only with `python -m app.cli`,
+  so nobody can create users or raise their own role through the API.
+* API docs (`/api/docs`, `/api/openapi.json`) are switched off when `APP_ENV=production`.
 * Database credentials exist only in server environment variables; nothing
-  secret is sent to the browser, logged, or included in error messages.
-* The API offers specific operations only. There is no endpoint that runs
-  arbitrary SQL or exposes tables generically.
-* Unknown request fields are rejected, so clients cannot set server-managed
-  columns such as `id`, `created_at` or `decided_at`.
-* Raw database errors are never returned, because they can echo row data.
+  secret is sent to the browser, logged, or included in error messages. The
+  new tables have RLS enabled with no policies, like all others.
+* Unknown request fields are rejected, and raw database errors are never returned.
 
-**Not implemented: authentication and authorization.** Every endpoint is open
-to anyone who can reach the API. This is a **required future step before any
-public deployment with real data**. Recommended approach: Supabase Auth in the
-frontend, verification of the user's JWT in a FastAPI dependency, and roles
-(operations manager / pod lead / read-only). Until then, run the API only
-locally or in a private deployment with sample data.
-
-Further hardening (future): connect as a dedicated database role with only the
-privileges the API needs, instead of the `postgres` owner role.
-
-## Endpoints
-
-| Resource | Endpoints |
-|---|---|
-| Health | `GET /api/health` (process up) · `GET /api/health/db` (database reachable) |
-| Employees | `GET/POST /api/employees` · `GET/PATCH/DELETE /api/employees/{id}` |
-| Pods | `GET/POST /api/pods` · `GET/PATCH/DELETE /api/pods/{id}` |
-| Brands | `GET/POST /api/brands` · `GET/PATCH/DELETE /api/brands/{id}` |
-| Processes | `GET/POST /api/processes` · `GET/PATCH/DELETE /api/processes/{id}` |
-| Employee assignments | `GET/POST /api/assignments` · `GET/PATCH/DELETE /api/assignments/{id}` |
-| Weekly-off rules | `GET/POST /api/weekly-off-rules` · `GET/PATCH/DELETE /api/weekly-off-rules/{id}` |
-| Leaves | `GET/POST /api/leaves` · `GET/PATCH/DELETE /api/leaves/{id}` |
-| Public holidays | `GET/POST /api/holidays` · `GET/PATCH/DELETE /api/holidays/{id}` |
-| Comp-offs | `GET/POST /api/comp-offs` · `GET/PATCH/DELETE /api/comp-offs/{id}` |
-| Dashboard | `GET /api/dashboard/summary?as_of=YYYY-MM-DD` |
-
-Conventions:
-* **Lists** return `{"items": [...], "total": n, "limit": 100, "offset": 0}`;
-  `limit` is at most 500. Each list has filters, e.g. `?pod_id=1&status=ACTIVE&q=mehta`.
-* **PATCH** changes only the fields sent. `null` is accepted only for optional columns.
-* **DELETE** returns `204 No Content`.
-
-### Errors
-
-Every error has the same shape:
-
-```json
-{"error": {"code": "duplicate", "message": "An employee with this email already exists.",
-           "field": "email", "details": null}}
-```
-
-| HTTP | `code` | When |
-|---|---|---|
-| 404 | `not_found` | The id does not exist (or unknown route) |
-| 409 | `duplicate` | Code, name, email, date… already used |
-| 409 | `overlap` | Leave overlaps another pending/approved leave of the same person |
-| 409 | `in_use` | Delete/move blocked by other records (PostgreSQL `23503` or `23001`) |
-| 409 | `concurrent_update` | Two changes collided; retry |
-| 422 | `validation_error` | Request body or parameters invalid (`details` lists each field) |
-| 422 | `invalid_reference` | An id in the body points to a record that does not exist |
-| 422 | `invalid_input` | A business rule failed (e.g. more FIXED offs than contracted) |
-| 503 | `database_not_configured` / `database_unavailable` / `database_timeout` / `database_schema_missing` | Setup or connectivity problems |
-
-Blocked deletes report `23503` on PostgreSQL ≤ 17 and `23001` on PostgreSQL 18+.
-The API treats both the same way. It tells "you referenced a record that does
-not exist" (422) apart from "this record is still in use" (409) by comparing
-the table that holds the foreign key with the table the request wrote to.
+Known limitations (not production-grade yet):
+* No rate limiting by IP; lockout is per account, so password spraying across
+  many accounts is only slowed by hashing cost. Put the API behind a rate
+  limiter (e.g. at the edge) for public deployment. A locked account can also
+  be locked repeatedly by someone who knows the username (denial of service).
+* No multi-factor authentication, password reset by email, or self-service
+  password change; an operator uses `app.cli set-password`.
+* Sessions have an absolute lifetime only (no idle timeout) and no "sign out
+  everywhere" button (deactivating or resetting a password does this).
+* Roles are global: there is no per-pod or per-brand data restriction.
+* `APP_ENV=production` must be set in production, or the cookie is sent
+  without `Secure`. Unknown `APP_ENV` values are treated as production.
+* The API connects as the database owner; a least-privilege database role is
+  recommended. No security headers (CSP, HSTS) are set by the API; set them at
+  the hosting layer.
+* Not independently penetration-tested.
 
 ## Running the tests
 
@@ -174,7 +181,9 @@ TEST_DATABASE_URL="postgresql://postgres:postgres@127.0.0.1:5432/postgres?sslmod
 ```
 
 Any PostgreSQL 15+ works, e.g. `docker run -p 5432:5432 -e POSTGRES_PASSWORD=postgres postgres:17`,
-then apply the migration and seed with `psql`. Never point `TEST_DATABASE_URL` at
+then apply **every file in `supabase/migrations` in name order**, then the seed, with `psql`.
+Most tests run as a test MANAGER by replacing only the session lookup (role
+and CSRF checks still run); `tests/test_auth.py` signs in for real. Never point `TEST_DATABASE_URL` at
 a production database: tests write data, even though they roll it back. The tests
 remove `DATABASE_URL` from their environment, so they cannot reach the project
 configured in your shell by accident.
@@ -205,8 +214,10 @@ resolved conflicts, workspace settings and the activity log.
 | (no screen yet) | `/api/comp-offs` | Loaded and available in the app context and client; no screen exists for them yet. |
 
 Frontend tests: `npm test` (unit and screen-render tests). With a backend
-running on a **disposable** seeded database, `API_INTEGRATION_URL=http://127.0.0.1:8000 npm test`
-also runs the end-to-end tests, which create records and delete them again.
+running on a **disposable** seeded database and a MANAGER user created there with
+`app.cli create-user`, `API_INTEGRATION_URL=http://127.0.0.1:8000 API_INTEGRATION_USER=<user>
+API_INTEGRATION_PASSWORD=<password> npm test` also runs the end-to-end tests (they sign in,
+create records and delete them again).
 
 ## How it is deployed
 

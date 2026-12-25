@@ -424,7 +424,7 @@ export const OpsProvider: React.FC<OpsProviderProps> = ({ children, client = api
     const target = monthArg ?? state.activeMonth;
     setLocal((prev) => ({ ...prev, activeMonth: target }));
     void rosterCall(target, () =>
-      client.rosters.generate({ month: `${target}-01`, generated_by: local.settings.managerName, preserve_manual: true }),
+      client.rosters.generate({ month: `${target}-01`, preserve_manual: true }),
     ).then((roster) => {
       if (!roster) return;
       addActivity({
@@ -446,7 +446,7 @@ export const OpsProvider: React.FC<OpsProviderProps> = ({ children, client = api
       showToast('Generate the roster first: only saved rosters can be published.', 'info');
       return;
     }
-    void rosterCall(target, () => client.rosters.publish(server.id, { published_by: local.settings.managerName })).then(
+    void rosterCall(target, () => client.rosters.publish(server.id)).then(
       (roster) => {
         if (!roster) return;
         addActivity({
@@ -477,7 +477,6 @@ export const OpsProvider: React.FC<OpsProviderProps> = ({ children, client = api
         employee_id: row.employee_id,
         work_date: dateInMonth(month, dayIndex + 1),
         status: code,
-        changed_by: local.settings.managerName,
       }),
     ).then((roster) => roster !== null);
   };
@@ -549,8 +548,7 @@ export const OpsProvider: React.FC<OpsProviderProps> = ({ children, client = api
       void rosterCall(state.activeMonth, () =>
         client.rosters.updateIssue(server.id, issueId, {
           status: 'RESOLVED',
-          resolution_note: `Marked resolved in the Conflict Center by ${local.settings.managerName}.`,
-          changed_by: local.settings.managerName,
+          resolution_note: 'Marked resolved in the Conflict Center.',
         }),
       ).then((roster) => {
         if (roster) showToast('Conflict marked resolved and saved.', 'success');

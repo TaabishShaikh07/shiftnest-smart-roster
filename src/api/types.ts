@@ -357,3 +357,18 @@ export interface ApiRoster {
   issues: ApiRosterIssue[];
   summary: { open_hard: number; open_soft: number; manual_cells: number; working_shifts: number };
 }
+
+// --------------------------------------------------------------------------
+// Authentication
+// --------------------------------------------------------------------------
+
+export type ApiRole = 'VIEWER' | 'PLANNER' | 'MANAGER';
+export type ApiPermission = 'read' | 'edit' | 'generate' | 'acknowledge' | 'resolve' | 'publish';
+
+export interface ApiUser {
+  id: ApiId;
+  username: string;
+  display_name: string;
+  role: ApiRole;
+  permissions: ApiPermission[];
+}

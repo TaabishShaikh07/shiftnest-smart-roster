@@ -49,6 +49,8 @@ class ErrorResponse(BaseModel):
 
 # Attach to routers so every endpoint documents its possible errors.
 COMMON_ERROR_RESPONSES: dict[int | str, dict[str, Any]] = {
+    401: {"model": ErrorResponse, "description": "Not signed in, or the session expired"},
+    403: {"model": ErrorResponse, "description": "Signed in, but the role does not allow this action"},
     404: {"model": ErrorResponse, "description": "Record not found"},
     409: {"model": ErrorResponse, "description": "Duplicate, overlapping or still-in-use record"},
     422: {"model": ErrorResponse, "description": "Invalid input or reference to a missing record"},
@@ -93,6 +95,16 @@ class NotFound(ApiError):
 class InvalidInput(ApiError):
     def __init__(self, message: str, *, field: str | None = None) -> None:
         super().__init__(422, "invalid_input", message, field=field)
+
+
+class NotAuthenticated(ApiError):
+    def __init__(self, message: str = "Sign in to continue.") -> None:
+        super().__init__(401, "not_authenticated", message)
+
+
+class Forbidden(ApiError):
+    def __init__(self, message: str = "Your role does not allow this action.") -> None:
+        super().__init__(403, "forbidden", message)
 
 
 class DatabaseNotConfigured(ApiError):

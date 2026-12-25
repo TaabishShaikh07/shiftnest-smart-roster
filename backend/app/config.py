@@ -105,6 +105,11 @@ class Settings:
     database_error: str | None
     # Time zone that defines "today" for dashboard summaries.
     business_timezone: str
+    # APP_ENV=production: session cookies are sent over HTTPS only and the
+    # interactive API docs are switched off.
+    production: bool = False
+    # Absolute lifetime of a login session.
+    session_ttl_hours: int = 8
 
 
 @lru_cache
@@ -120,4 +125,17 @@ def get_settings() -> Settings:
         except ConfigError as exc:
             error = str(exc)
     timezone = os.environ.get("BUSINESS_TIMEZONE", "").strip() or DEFAULT_BUSINESS_TIMEZONE
-    return Settings(database=database, database_error=error, business_timezone=timezone)
+    app_env = os.environ.get("APP_ENV", "").strip().lower() or "development"
+    if app_env not in ("development", "production"):
+        app_env = "production"  # fail safe: an unknown value gets the strict settings
+    try:
+        ttl = int(os.environ.get("SESSION_TTL_HOURS", "").strip() or 8)
+    except ValueError:
+        ttl = 8
+    return Settings(
+        database=database,
+        database_error=error,
+        business_timezone=timezone,
+        production=app_env == "production",
+        session_ttl_hours=min(max(ttl, 1), 24),
+    )
