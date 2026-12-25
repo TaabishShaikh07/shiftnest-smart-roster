@@ -42,6 +42,13 @@ describe('roster mappers', () => {
     expect(items[1]).toMatchObject({ employeeId: 'DS-1001', type: 'Single-Resource Leave', severity: 'Critical' });
   });
 
+  it('carries the plain brand name and whether the issue is a staffing gap', () => {
+    const items = rosterConflicts(roster, '2027-01', dir.brands, dir.employees);
+    expect(items[0]).toMatchObject({ brand: 'GlowCraft D2C', brandName: 'GlowCraft D2C / ACC', isGap: true });
+    // A leave conflict has no brand process: it uses the person's brand and is not a gap.
+    expect(items[1]).toMatchObject({ brand: 'GlowCraft D2C', isGap: false });
+  });
+
   it('says so when no backup is eligible', () => {
     const items = rosterConflicts({ ...roster, issues: [issue({ details: { suggested_backups: [] } })] }, '2027-01', dir.brands, dir.employees);
     expect(items[0].suggestedBackupId).toBe('');

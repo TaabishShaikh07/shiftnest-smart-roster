@@ -13,11 +13,12 @@ import { renderToString } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { createApiClient } from '../api/client';
 import { liveClient, signIn } from '../api/liveSession';
-import { buildFixture } from '../api/fixtures';
-import type { RawData } from '../api/mappers';
+import { buildFixture, buildMultiBrandFixture } from '../api/fixtures';
+import { buildDirectory, rosterMatrix, type RawData } from '../api/mappers';
 import { loadDashboard, loadRawData } from '../api/operations';
 import type { ApiDashboardSummary, ApiRoster } from '../api/types';
 import { OpsProvider } from '../context/OpsContext';
+import { brandPrimaries, computeBrandCoverage, getDayOfWeek, isHolidayForEmployee } from '../utils/rosterEngine';
 import { DashboardView } from './DashboardView';
 import { DataGate } from './DataState';
 import { AssignmentsView, BrandsView, EmployeesView, PodsView, ProcessesView } from './EntityViews';
@@ -188,6 +189,35 @@ describe.skipIf(!baseUrl)('screens with live backend data', () => {
     const holidays = text(render(HolidaysView, raw, dashboard));
     expect(holidays).toContain('15 August 2027');
   });
+
+  // Read-only: uses the saved December roster if one exists, never generates.
+  it('seed brands owned as a second brand get Team Size 1 and count their owner\'s working days', async () => {
+    const client = liveClient(baseUrl!);
+    await signIn(client);
+    const raw = await loadRawData(client);
+    const dir = buildDirectory(raw);
+    const second = ['ChargeUp Mobility', 'Clay & Kiln Ceramics', 'Stride Lab Footwear', 'VelvetSkin Organics', 'Zen Leaf Teas'];
+    for (const name of second) expect(brandPrimaries(name, dir.employees), name).toHaveLength(1);
+    expect(text(render(BrandsView, raw))).not.toContain('Team Size 0');
+
+    const saved = await client.rosters.latest('2026-12-01');
+    if (!saved) return;
+    const matrix = rosterMatrix(saved);
+    const rows = computeBrandCoverage('2026-12', dir.brands, dir.employees, matrix, dir.holidays, {});
+    for (const name of second) {
+      const r = rows.find((x) => x.brand.name === name)!;
+      const owner = r.brand.primaryOwnerId;
+      let ownerWorking = 0;
+      for (let d = 1; d <= 31; d++) {
+        if (isHolidayForEmployee(dir.holidays, '2026-12', d, r.brand.calendarModel)) continue;
+        if (getDayOfWeek('2026-12', d) === 0 && r.brand.calendarModel === 'MON_SAT_EX_HOL') continue;
+        if (matrix[owner]?.[d - 1] === 'W') ownerWorking++;
+      }
+      // Phase 1 counts primaries only: covered days are exactly the owner's working days.
+      expect(r, name).toMatchObject({ staffCount: 1, coveredDays: ownerWorking });
+      expect(r.coveragePct, name).toBeGreaterThan(0);
+    }
+  });
 });
 
 describe('roster screens use only saved backend rosters', () => {
@@ -223,5 +253,70 @@ describe('roster screens use only saved backend rosters', () => {
     const conflicts = text(render(ConflictCenterView, raw, null, rosters));
     expect(conflicts).toContain('GlowCraft D2C / ACC has 0 of 1 required staff on 2026-12-14.');
     expect(conflicts).toContain('Diya Kapoor'); // suggested backup DS-1002
+  });
+});
+
+describe('employees who own two brands (seed DS-1003/1012/1019/1026/1032)', () => {
+  const raw = buildMultiBrandFixture();
+  const people = raw.employees.filter((e) => e.status !== 'INACTIVE');
+  const roster = (issues: ApiRoster['issues'] = []): ApiRoster => ({
+    id: 9, month: '2026-12-01', version: 2, status: 'DRAFT', based_on_roster_id: 8, generated_by: 'Ops',
+    generated_at: '2026-12-01T09:00:00Z', published_at: null, days_in_month: 31,
+    rows: people.map((e) => ({
+      employee_id: e.id, employee_code: e.code, employee_name: e.full_name,
+      statuses: Array.from({ length: 31 }, (_, i) => (i === 24 ? 'H' : 'W')), manual_days: [],
+    })),
+    issues,
+    summary: { open_hard: issues.length, open_soft: 0, manual_cells: 0, working_shifts: 30 * people.length },
+  });
+  const gap = (id: number, process: string, code = 'UNCOVERED_DAY'): ApiRoster['issues'][number] => ({
+    id, issue_date: '2026-12-10', severity: 'HARD', issue_code: code, brand_process_id: 290,
+    employee_id: null, employee_code: null, brand_name: 'ChargeUp Mobility', process_code: process,
+    message: `ChargeUp Mobility / ${process} has 0 of 1 required staff on 2026-12-10.`,
+    details: { suggested_backups: ['DS-1034'] }, status: 'OPEN', resolution_note: null,
+  });
+  const rosters = { '2026-12': roster() };
+
+  it('Reports show the five second brands fully covered, not 0%', () => {
+    const page = text(render(ReportsView, raw, null, rosters));
+    for (const [name, gapDays] of [
+      ['ChargeUp Mobility', 0], ['Clay & Kiln Ceramics', 0], ['Stride Lab Footwear', 0],
+      ['VelvetSkin Organics', 0], ['Zen Leaf Teas', 0],
+    ] as const) {
+      expect(page, name).toContain(`${name} — 100% ${gapDays} No SLA set`);
+    }
+    expect(page).not.toMatch(/ 0% \d+ No SLA set/);
+  });
+
+  it('Brands show Team Size 1 for every brand (inactive and backup-only people excluded)', () => {
+    const page = text(render(BrandsView, raw, null, rosters));
+    expect(page.match(/Team Size 1 · min 1\/day/g)).toHaveLength(10);
+    expect(page).not.toContain('Team Size 0');
+    expect(page).not.toContain('Team Size 2'); // ChargeUp: the API count of 2 includes an INACTIVE person
+  });
+
+  it('Processes count every brand that has a primary on the process', () => {
+    const page = text(render(ProcessesView, raw, null, rosters));
+    // CS 10 (all), NDR 5 (Kinetix, UrbanBrew, BrightNest, PixelPort, ChargeUp), ACC 3, OM 3, RET 2.
+    // Before the fix ChargeUp NDR, Stride Lab OM etc. were missed (CS showed 5/10).
+    const counts = [...page.matchAll(/Brands (\d+)\/10/g)].map((m) => Number(m[1]));
+    expect(counts.sort((x, y) => y - x)).toEqual([10, 5, 3, 3, 2]);
+  });
+
+  it('counts one understaffed brand for gaps on two of its processes', () => {
+    const rostersWithGaps = { '2026-12': roster([gap(1, 'CS'), gap(2, 'NDR')]) };
+    const page = text(render(MonthlyRosterView, raw, null, rostersWithGaps));
+    expect(page).toContain('Fully Covered 9 / 10');
+    expect(page).toMatch(/Understaffed 1 Conflicts Flagged 2/);
+    expect(text(render(DashboardView, raw, null, rostersWithGaps))).toContain('1 Brand Understaffed');
+  });
+
+  it('a conflict that is not a gap does not make a brand understaffed', () => {
+    const leave = { ...gap(3, 'CS'), issue_code: 'LEAVE_CONFLICT', brand_process_id: null, brand_name: null,
+                    process_code: null, employee_id: 32, employee_code: 'DS-1032', message: 'DS-1032 works on leave.' };
+    const page = text(render(MonthlyRosterView, raw, null, { '2026-12': roster([leave]) }));
+    expect(page).toContain('Fully Covered 10 / 10');
+    expect(page).toMatch(/Understaffed 0 Conflicts Flagged 1/);
+    expect(text(render(DashboardView, raw, null, { '2026-12': roster([leave]) }))).toContain('No Brands Understaffed');
   });
 });

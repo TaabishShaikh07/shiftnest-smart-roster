@@ -272,13 +272,23 @@ export function toEmployee(
   const backup = stats
     .filter((s) => s !== main && s.primary === 0)
     .sort((a, b) => a.code.localeCompare(b.code))[0];
-  const processes = [...new Set(assignments.map((a) => processCodeFromApi(a.process_code)))].sort(
-    (a, b) => {
-      const ia = PROCESS_ORDER.indexOf(a);
-      const ib = PROCESS_ORDER.indexOf(b);
-      return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib) || a.localeCompare(b);
-    },
-  );
+  const byProcessOrder = (a: ProcessCode, b: ProcessCode) => {
+    const ia = PROCESS_ORDER.indexOf(a);
+    const ib = PROCESS_ORDER.indexOf(b);
+    return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib) || a.localeCompare(b);
+  };
+  const processes = [...new Set(assignments.map((a) => processCodeFromApi(a.process_code)))].sort(byProcessOrder);
+  // Every brand this person is a PRIMARY on (a person may own two brands).
+  const primaryProcessesByBrand: Record<string, ProcessCode[]> = {};
+  assignments
+    .filter((a) => a.assignment_role === 'PRIMARY')
+    .forEach((a) => {
+      const list = (primaryProcessesByBrand[a.brand_name] ??= []);
+      const code = processCodeFromApi(a.process_code);
+      if (!list.includes(code)) list.push(code);
+    });
+  Object.values(primaryProcessesByBrand).forEach((list) => list.sort(byProcessOrder));
+  const primaryBrands = Object.keys(primaryProcessesByBrand).sort((a, b) => a.localeCompare(b));
   return {
     id: emp.code,
     apiId: emp.id,
@@ -293,6 +303,8 @@ export function toEmployee(
     isPrimaryOwner: !!main && main.primary > 0,
     email: emp.email,
     backupForBrand: backup?.name,
+    primaryBrands,
+    primaryProcessesByBrand,
   };
 }
 
@@ -686,6 +698,8 @@ export function rosterConflicts(
       return {
         id: `issue-${i.id}`,
         month,
+        brand: i.brand_name ?? subject?.brand ?? '',
+        isGap: gap,
         brandName: i.brand_name ? `${i.brand_name}${i.process_code ? ` / ${processCodeFromApi(i.process_code)}` : ''}` : subject?.brand ?? '—',
         pod: brand?.pod ?? subject?.pod ?? '',
         employeeId: subject?.id ?? backup?.id ?? '',

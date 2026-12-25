@@ -21,6 +21,7 @@ export const DashboardView: React.FC = () => {
     activeMonthMeta,
     activeRoster,
     unresolvedConflicts,
+    summary,
     brandCoverage,
     weeklyTrend,
     setActiveRoute,
@@ -69,7 +70,8 @@ export const DashboardView: React.FC = () => {
     [state.employees, activeRoster.matrix, refIdx]
   );
 
-  const understaffedBrandCount = new Set(unresolvedConflicts.map((c) => c.brandName)).size;
+  // Distinct brands with an open staffing gap (same count as the Monthly Roster card).
+  const understaffedBrandCount = summary.understaffedBrands;
 
   // Share of brand operating days in the month that the roster covers.
   const rosterCompletionPct = useMemo(() => {
@@ -300,8 +302,10 @@ export const DashboardView: React.FC = () => {
                   : 'text-on-success-container'
               }`}
             >
-              {unresolvedConflicts.length > 0
+              {understaffedBrandCount > 0
                 ? `${understaffedBrandCount} Brand${understaffedBrandCount === 1 ? '' : 's'} Understaffed`
+                : unresolvedConflicts.length > 0
+                ? 'No Brands Understaffed'
                 : 'All Brands Covered'}
             </p>
           </div>

@@ -11,6 +11,7 @@ import {
   StaffingModel,
 } from '../types/roster';
 import { Modal } from './Modal';
+import { primaryBrandsForProcess } from '../utils/rosterEngine';
 
 const ALL_PROCESSES: ProcessCode[] = ['CS', 'ACC', 'NDR', 'Retention', 'Order Mgmt'];
 
@@ -722,7 +723,10 @@ export const ProcessesView: React.FC = () => {
       <section className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-gutter-lg items-stretch">
         {state.processes.map((proc) => {
           const specialists = state.employees.filter((e) => e.processes.includes(proc.code));
-          const coveredBrands = new Set(specialists.map((e) => e.brand)).size;
+          // Brands with an active PRIMARY on this process (two-brand owners count for both).
+          const coveredBrands = new Set(
+            specialists.filter((e) => e.status !== 'Inactive').flatMap((e) => primaryBrandsForProcess(e, proc.code)),
+          ).size;
           return (
             <article
               key={proc.code}

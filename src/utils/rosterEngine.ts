@@ -7,6 +7,7 @@ import {
   Holiday,
   LeaveRequest,
   MonthKey,
+  ProcessCode,
   ShiftCode,
 } from '../types/roster';
 
@@ -121,6 +122,30 @@ export interface RosterSummary {
   understaffedBrands: number;
 }
 
+/**
+ * Brands this person is a PRIMARY on. Data built from the API lists every
+ * owned brand; older in-memory data only has the single `brand`.
+ */
+export function primaryBrandsOf(emp: Employee): string[] {
+  if (emp.primaryBrands) return emp.primaryBrands;
+  return emp.brand ? [emp.brand] : [];
+}
+
+/** Brands where this person is a PRIMARY on the given process. */
+export function primaryBrandsForProcess(emp: Employee, process: ProcessCode): string[] {
+  if (emp.primaryProcessesByBrand) {
+    return Object.entries(emp.primaryProcessesByBrand)
+      .filter(([, list]) => list.includes(process))
+      .map(([brand]) => brand);
+  }
+  return emp.brand && emp.processes.includes(process) ? [emp.brand] : [];
+}
+
+/** Active primaries of a brand (inactive people are not rostered). */
+export function brandPrimaries(brandName: string, employees: Employee[]): Employee[] {
+  return employees.filter((e) => e.status !== 'Inactive' && primaryBrandsOf(e).includes(brandName));
+}
+
 export function computeRosterSummary(
   matrix: Record<string, ShiftCode[]>,
   employees: Employee[],
@@ -144,8 +169,11 @@ export function computeRosterSummary(
     });
   });
 
-  const activeConflicts = conflicts.filter((c) => !c.resolved);
-  const impactedBrandNames = new Set(activeConflicts.map((c) => c.brandName));
+  // A brand is understaffed when it has an open staffing-gap issue; one brand
+  // with gaps on two processes counts once. Leave / weekly-off conflicts are
+  // still conflicts, but not understaffing.
+  const activeGaps = conflicts.filter((c) => !c.resolved && c.isGap !== false);
+  const impactedBrandNames = new Set(activeGaps.map((c) => c.brand || c.brandName));
   const understaffedBrands = impactedBrandNames.size;
   const coveredBrands = Math.max(0, brands.length - understaffedBrands);
 
@@ -318,7 +346,7 @@ export function computeBrandCoverage(
   const meta = MONTHS[month];
 
   return brands.map((brand) => {
-    const brandEmps = employees.filter((e) => e.brand === brand.name);
+    const brandEmps = brandPrimaries(brand.name, employees);
     const staffCount = brandEmps.length;
     const owner = employees.find((e) => e.id === brand.primaryOwnerId);
     const backups = backupAssignments[brand.name] || [];
