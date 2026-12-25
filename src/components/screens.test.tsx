@@ -320,3 +320,31 @@ describe('employees who own two brands (seed DS-1003/1012/1019/1026/1032)', () =
     expect(text(render(DashboardView, raw, null, { '2026-12': roster([leave]) }))).toContain('No Brands Understaffed');
   });
 });
+
+describe('dashboard leave list for an employee who owns two brands', () => {
+  // DS-1032 owns PixelPort (main brand) and ChargeUp, and is on approved leave.
+  function withLeave(pixelModel: 'MULTI_RESOURCE' | 'SINGLE_RESOURCE', chargeModel: 'MULTI_RESOURCE' | 'SINGLE_RESOURCE'): RawData {
+    const raw = buildMultiBrandFixture();
+    raw.brands = raw.brands.map((b) =>
+      b.code === 'PIXELPORT' ? { ...b, staffing_model: pixelModel } : b.code === 'CHARGEUP' ? { ...b, staffing_model: chargeModel } : b,
+    );
+    raw.leaves = [{
+      id: 50, employee_id: 32, employee_code: 'DS-1032', employee_name: 'Owner 1032', leave_type: 'PLANNED',
+      start_date: '2026-12-15', end_date: '2026-12-16', days: 2, status: 'APPROVED', reason: null,
+      requested_at: '2026-12-01T09:00:00Z', decided_at: '2026-12-02T09:00:00Z',
+    }];
+    return raw;
+  }
+
+  it('lists both brands and asks for review when the second brand is single-owner', () => {
+    const page = text(render(DashboardView, withLeave('MULTI_RESOURCE', 'SINGLE_RESOURCE')));
+    expect(page).toContain('Owner 1032 • ChargeUp Mobility, PixelPort Accessories');
+    expect(page).toMatch(/Pending backup Review/);
+    expect(page).not.toContain('Covered by team');
+  });
+
+  it('still shows covered when every owned brand has a team', () => {
+    const page = text(render(DashboardView, withLeave('MULTI_RESOURCE', 'MULTI_RESOURCE')));
+    expect(page).toMatch(/Covered by team Covered/);
+  });
+});

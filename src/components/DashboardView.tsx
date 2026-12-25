@@ -13,6 +13,7 @@ import {
 import { useOps } from '../context/OpsContext';
 import { CALENDAR_MODEL_LABEL } from '../data/seedData';
 import { formatLeaveDates } from '../utils/dates';
+import { primaryBrandsOf } from '../utils/rosterEngine';
 
 export const DashboardView: React.FC = () => {
   const {
@@ -122,8 +123,12 @@ export const DashboardView: React.FC = () => {
         const conflict = unresolvedConflicts.find(
           (cf) => cf.employeeId === lv.employeeId && cf.month === lv.month
         );
-        const brand = state.brands.find((b) => b.name === emp?.brand);
-        const isSingle = brand?.staffingModel === 'Single Owner';
+        // Every brand the person owns: leave on a sole-owned second brand needs review too.
+        const owned = emp ? primaryBrandsOf(emp) : [];
+        const brandNames = owned.length ? owned : emp?.brand ? [emp.brand] : [];
+        const isSingle = brandNames.some(
+          (name) => state.brands.find((b) => b.name === name)?.staffingModel === 'Single Owner'
+        );
         const status: 'Conflict' | 'Covered' | 'Review' = conflict
           ? conflict.severity === 'Critical'
             ? 'Conflict'
@@ -131,9 +136,11 @@ export const DashboardView: React.FC = () => {
           : lv.coveredById || !isSingle
           ? 'Covered'
           : 'Review';
-        return { lv, emp, status, conflict };
+        return { lv, emp, status, conflict, brandLabel: brandNames.join(', ') };
       })
-      .filter(({ emp }) => !q || emp?.name.toLowerCase().includes(q) || emp?.brand.toLowerCase().includes(q))
+      .filter(
+        ({ emp, brandLabel }) => !q || emp?.name.toLowerCase().includes(q) || brandLabel.toLowerCase().includes(q)
+      )
       .sort((a, b) => {
         const minA = Math.min(...a.lv.days);
         const minB = Math.min(...b.lv.days);
@@ -587,7 +594,7 @@ export const DashboardView: React.FC = () => {
               </button>
             </div>
             <div className="divide-y divide-outline-variant">
-              {upcomingLeaves.map(({ lv, emp, status }) => (
+              {upcomingLeaves.map(({ lv, emp, status, brandLabel }) => (
                 <div
                   key={lv.id}
                   onClick={() =>
@@ -599,7 +606,7 @@ export const DashboardView: React.FC = () => {
                     <p className="font-body text-body-md text-on-surface font-medium truncate">
                       {emp?.name || lv.employeeId}{' '}
                       <span className="text-on-surface-variant font-normal">
-                        • {emp?.brand}
+                        • {brandLabel}
                       </span>
                     </p>
                     <p
