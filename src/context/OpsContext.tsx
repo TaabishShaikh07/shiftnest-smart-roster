@@ -5,7 +5,6 @@ import {
   EMPTY_DIRECTORY,
   rosterConflicts,
   rosterMatrix,
-  splitLeavesForEngine,
   type RawData,
 } from '../api/mappers';
 import * as ops from '../api/operations';
@@ -30,9 +29,7 @@ import {
   computeBrandCoverage,
   computeRosterSummary,
   computeWeeklyTrend,
-  detectConflicts,
   exportRosterToCsv,
-  generateMonthMatrix,
   STATUS_CYCLE,
 } from '../utils/rosterEngine';
 
@@ -112,24 +109,6 @@ function loadLocalState(): LocalState {
   }
 }
 
-function applyOverrides(
-  matrix: Record<string, ShiftCode[]>,
-  overrides: Record<string, Record<number, ShiftCode>> | undefined,
-): Record<string, ShiftCode[]> {
-  if (!overrides) return matrix;
-  const next = { ...matrix };
-  Object.entries(overrides).forEach(([employeeId, days]) => {
-    const row = next[employeeId];
-    if (!row) return; // employee no longer exists
-    const copy = [...row];
-    Object.entries(days).forEach(([idx, code]) => {
-      const i = Number(idx);
-      if (i >= 0 && i < copy.length) copy[i] = code;
-    });
-    next[employeeId] = copy;
-  });
-  return next;
-}
 
 /** Months (of the three roster months) a date range touches. */
 function monthsTouched(dates: string[]): MonthKey[] {
@@ -198,7 +177,7 @@ interface OpsProviderProps {
   /** API client; tests pass one with a stubbed fetch. */
   client?: ApiClient;
   /** Already-loaded data (tests and server rendering); skips the initial fetch. */
-  initialData?: { raw: RawData; dashboard?: ApiDashboardSummary | null };
+  initialData?: { raw: RawData; dashboard?: ApiDashboardSummary | null; rosters?: Partial<Record<MonthKey, ApiRoster | null>> };
 }
 
 export const OpsProvider: React.FC<OpsProviderProps> = ({ children, client = api, initialData }) => {
@@ -210,7 +189,9 @@ export const OpsProvider: React.FC<OpsProviderProps> = ({ children, client = api
   const [loadError, setLoadError] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
   // Backend roster per month: undefined = not fetched, null = none generated yet.
-  const [serverRosters, setServerRosters] = useState<Partial<Record<MonthKey, ApiRoster | null>>>({});
+  const [serverRosters, setServerRosters] = useState<Partial<Record<MonthKey, ApiRoster | null>>>(
+    initialData?.rosters ?? {},
+  );
   const savingRef = useRef(false);
   const [activeRoute, setActiveRoute] = useState<NavRoute>('dashboard');
   const [globalSearch, setGlobalSearch] = useState('');
@@ -295,15 +276,6 @@ export const OpsProvider: React.FC<OpsProviderProps> = ({ children, client = api
   // ------------------------------------------------------------- derivations
 
   const directory = useMemo(() => (raw ? buildDirectory(raw) : EMPTY_DIRECTORY), [raw]);
-  const engineLeaves = useMemo(() => splitLeavesForEngine(directory.leaves), [directory.leaves]);
-
-  const baseMatrices = useMemo(() => {
-    const result = {} as Record<MonthKey, Record<string, ShiftCode[]>>;
-    MONTH_LIST.forEach((m) => {
-      result[m] = generateMonthMatrix(m, directory.employees, engineLeaves, directory.holidays, local.rules);
-    });
-    return result;
-  }, [directory.employees, directory.holidays, engineLeaves, local.rules]);
 
   const rosters = useMemo(() => {
     const result = {} as AppState['rosters'];
@@ -316,11 +288,13 @@ export const OpsProvider: React.FC<OpsProviderProps> = ({ children, client = api
             matrix: rosterMatrix(server),
             lastGeneratedAt: new Date(server.generated_at).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' }),
             generatedBy: server.generated_by,
+            generated: true,
           }
-        : { ...local.rosterMeta[m], matrix: applyOverrides(baseMatrices[m], local.overrides[m]) };
+        : // Nothing saved for this month: show no roster rather than an unsaved browser guess.
+          { status: 'DRAFT', version: 0, matrix: {}, lastGeneratedAt: '', generatedBy: '', generated: false };
     });
     return result;
-  }, [baseMatrices, local.rosterMeta, local.overrides, serverRosters]);
+  }, [serverRosters]);
 
   const state: AppState = useMemo(
     () => ({
@@ -361,27 +335,8 @@ export const OpsProvider: React.FC<OpsProviderProps> = ({ children, client = api
             ...c,
             resolved: state.resolvedConflictIds.includes(c.id),
           }))
-        : detectConflicts(
-        state.activeMonth,
-        activeRoster.matrix,
-        state.employees,
-        state.brands,
-        engineLeaves,
-        state.rules,
-        state.resolvedConflictIds,
-        state.backupAssignments,
-      ),
-    [
-      activeServerRoster,
-      state.activeMonth,
-      activeRoster.matrix,
-      state.employees,
-      state.brands,
-      engineLeaves,
-      state.rules,
-      state.resolvedConflictIds,
-      state.backupAssignments,
-    ],
+        : [], // conflicts come only from the backend validator of a saved roster
+    [activeServerRoster, state.activeMonth, state.employees, state.brands, state.resolvedConflictIds],
   );
 
   const unresolvedConflicts = useMemo(() => conflicts.filter((c) => !c.resolved), [conflicts]);
@@ -508,12 +463,8 @@ export const OpsProvider: React.FC<OpsProviderProps> = ({ children, client = api
   const saveCell = (month: MonthKey, employeeId: string, dayIndex: number, code: ShiftCode) => {
     const server = serverRosters[month];
     if (!server) {
-      setLocal((prev) => ({
-        ...prev,
-        overrides: setOverride(prev, month, employeeId, dayIndex, code),
-        rosterMeta: { ...prev.rosterMeta, [month]: { ...prev.rosterMeta[month], status: 'DRAFT' } },
-      }));
-      return Promise.resolve(true);
+      showToast('Generate the roster first: edits are saved to a generated roster.', 'info');
+      return Promise.resolve(false);
     }
     if (server.status !== 'DRAFT') {
       showToast('This roster is published. Generate a new draft to make changes.', 'info');
@@ -592,6 +543,20 @@ export const OpsProvider: React.FC<OpsProviderProps> = ({ children, client = api
   };
 
   const resolveConflict = (conflictId: string) => {
+    const server = serverRosters[state.activeMonth];
+    const issueId = conflictId.startsWith('issue-') ? Number(conflictId.slice(6)) : NaN;
+    if (server && Number.isInteger(issueId)) {
+      void rosterCall(state.activeMonth, () =>
+        client.rosters.updateIssue(server.id, issueId, {
+          status: 'RESOLVED',
+          resolution_note: `Marked resolved in the Conflict Center by ${local.settings.managerName}.`,
+          changed_by: local.settings.managerName,
+        }),
+      ).then((roster) => {
+        if (roster) showToast('Conflict marked resolved and saved.', 'success');
+      });
+      return;
+    }
     setLocal((prev) => ({
       ...prev,
       resolvedConflictIds: prev.resolvedConflictIds.includes(conflictId)

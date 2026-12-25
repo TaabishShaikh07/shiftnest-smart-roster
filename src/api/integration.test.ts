@@ -43,7 +43,7 @@ describe.skipIf(!baseUrl)('frontend API layer against the real backend', () => {
     expect(raw.processes).toHaveLength(5);
     expect(raw.employees).toHaveLength(34);
     expect(raw.brands).toHaveLength(25);
-    expect(raw.assignments).toHaveLength(104);
+    expect(raw.assignments).toHaveLength(153);
     expect(raw.leaves).toHaveLength(12);
     expect(raw.holidays).toHaveLength(8);
     expect(raw.compOffs).toHaveLength(4);

@@ -151,6 +151,8 @@ export interface MonthRosterState {
   matrix: Record<string, ShiftCode[]>; // employeeId -> array of length daysInMonth
   lastGeneratedAt: string;
   generatedBy: string;
+  /** False when no roster has been generated and saved on the server for the month. */
+  generated?: boolean;
 }
 
 export interface WorkspaceSettings {

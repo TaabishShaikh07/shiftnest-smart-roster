@@ -90,9 +90,9 @@ def test_processes_crud_and_in_use(api, ids):
 
 def test_assignments_crud(api, ids, sql):
     body = api.get("/api/assignments", params={"limit": 500}).json()
-    assert body["total"] == 104
+    assert body["total"] == 153
     roles = [a["assignment_role"] for a in body["items"]]
-    assert (roles.count("PRIMARY"), roles.count("BACKUP")) == (68, 36)
+    assert (roles.count("PRIMARY"), roles.count("BACKUP")) == (68, 85)
 
     employee_id = ids("employees", "DS-1002")
     free_bp = sql("select bp.id from public.brand_processes bp where not exists ("

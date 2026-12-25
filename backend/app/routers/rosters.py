@@ -5,12 +5,12 @@ from __future__ import annotations
 from datetime import date
 from typing import Any
 
-from fastapi import APIRouter, Query
+from fastapi import APIRouter, Path, Query
 
 from app.errors import COMMON_ERROR_RESPONSES
 from app.routers.deps import DbDep, RecordId
 from app.schemas.common import MAX_BIGINT
-from app.schemas.rosters import RosterCellEdit, RosterGenerate, RosterPublish
+from app.schemas.rosters import RosterCellEdit, RosterGenerate, RosterIssueUpdate, RosterPublish
 from app.services.rosters import RosterService
 
 router = APIRouter(prefix="/rosters", tags=["rosters"], responses=COMMON_ERROR_RESPONSES)
@@ -47,6 +47,16 @@ def edit_cell(db: DbDep, roster_id: RecordId, body: RosterCellEdit) -> dict[str,
 @router.post("/{roster_id}/validate", summary="Re-run validation")
 def validate_roster(db: DbDep, roster_id: RecordId) -> dict[str, Any]:
     return RosterService(db).revalidate(roster_id)
+
+
+@router.patch("/{roster_id}/issues/{issue_id}", summary="Acknowledge, resolve or reopen an issue")
+def update_issue(
+    db: DbDep, roster_id: RecordId, body: RosterIssueUpdate, issue_id: int = Path(gt=0, le=MAX_BIGINT)
+) -> dict[str, Any]:
+    """Acknowledged/resolved issues need a note, are kept on re-validation and
+    do not block publishing; the decision is recorded in the change history."""
+    return RosterService(db).set_issue_status(roster_id, issue_id, body.status, body.resolution_note,
+                                              body.changed_by)
 
 
 @router.post("/{roster_id}/publish", summary="Publish a draft roster")

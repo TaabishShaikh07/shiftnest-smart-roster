@@ -135,6 +135,11 @@ class RosterRepository:
     def replace_open_issues(self, roster_id: int, issues: list[Issue]) -> None:
         """Re-validation replaces OPEN issues; acknowledged/resolved ones keep their human notes."""
         self.db.execute("delete from public.roster_issues where roster_id = :r and status = 'OPEN'", {"r": roster_id})
+        # An issue a person already acknowledged or resolved is not raised again.
+        handled = {(r["issue_code"], r["issue_date"], r["brand_process_id"], r["employee_id"]) for r in self.db.fetch_all(
+            "select issue_code, issue_date, brand_process_id, employee_id from public.roster_issues"
+            " where roster_id = :r and status <> 'OPEN'", {"r": roster_id})}
+        issues = [i for i in issues if (i.code, i.day, i.brand_process_id, i.employee_id) not in handled]
         if not issues:
             return
         self.db.execute(
@@ -177,6 +182,12 @@ class RosterRepository:
         return self.db.fetch_all(
             "select id, changed_at, changed_by, change_type, employee_id, work_date, old_value, new_value, reason"
             " from public.roster_changes where roster_id = :r order by changed_at desc, id desc", {"r": roster_id})
+
+    def set_issue_status(self, roster_id: int, issue_id: int, status: str, note: str | None) -> Row | None:
+        return self.db.fetch_one(
+            "update public.roster_issues set status = :s, resolution_note = :n where id = :i and roster_id = :r"
+            " returning id, issue_code, issue_date, employee_id",
+            {"s": status, "n": note, "i": issue_id, "r": roster_id}, target_table="roster_issues")
 
     def publish(self, roster_id: int, month: date) -> None:
         self.db.execute("update public.rosters set status = 'ARCHIVED' where month = :m and status = 'PUBLISHED'",

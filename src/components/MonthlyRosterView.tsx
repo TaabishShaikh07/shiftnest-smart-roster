@@ -96,7 +96,7 @@ export const MonthlyRosterView: React.FC = () => {
                   : 'bg-warning-container text-on-warning-container'
               }`}
             >
-              {activeRoster.status} v{activeRoster.version}
+              {activeRoster.generated === false ? 'NOT GENERATED' : `${activeRoster.status} v${activeRoster.version}`}
             </span>
           </div>
           <p className="font-body text-body-md text-on-surface-variant mt-0.5">
@@ -300,7 +300,15 @@ export const MonthlyRosterView: React.FC = () => {
               </tr>
             </thead>
             <tbody className="divide-y divide-outline-variant">
-              {filteredEmployees.map((emp) => {
+              {activeRoster.generated === false && (
+                <tr>
+                  <td colSpan={days.length + 1} className="px-gutter-md py-gutter-lg font-body text-body-md text-on-surface-variant">
+                    No roster has been generated for {activeMonthMeta.label} yet. Use Generate to run the scheduling
+                    engine; the result is saved and validated on the server.
+                  </td>
+                </tr>
+              )}
+              {activeRoster.generated !== false && filteredEmployees.map((emp) => {
                 const row = activeRoster.matrix[emp.id] || [];
                 return (
                   <tr

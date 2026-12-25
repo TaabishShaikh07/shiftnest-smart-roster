@@ -69,12 +69,14 @@ describe('roster client', () => {
     await client.rosters.editCell(5, { employee_id: 1, work_date: '2027-01-02', status: 'W' });
     await client.rosters.validate(5);
     await client.rosters.publish(5, { force: false });
+    await client.rosters.updateIssue(5, 9, { status: 'RESOLVED', resolution_note: 'Covered by backup' });
     expect(calls).toEqual([
       'GET /api/rosters/latest?month=2027-01-01',
       'POST /api/rosters/generate {"month":"2027-01-01","preserve_manual":true}',
       'PATCH /api/rosters/5/entries {"employee_id":1,"work_date":"2027-01-02","status":"W"}',
       'POST /api/rosters/5/validate {}',
       'POST /api/rosters/5/publish {"force":false}',
+      'PATCH /api/rosters/5/issues/9 {"status":"RESOLVED","resolution_note":"Covered by backup"}',
     ]);
   });
 });

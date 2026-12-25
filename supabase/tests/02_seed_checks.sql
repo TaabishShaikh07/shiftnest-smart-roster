@@ -154,6 +154,16 @@ begin
                     where ea.brand_process_id = bp.id and ea.assignment_role = 'BACKUP');
   if n > 0 then failures := failures || format('%s single-resource Sunday-operating CS process(es) lack a backup', n); end if;
 
+  -- Every active process staffed by one person has an ACTIVE trained backup,
+  -- so that person's weekly offs and leave can be covered.
+  select count(*) into n
+  from public.brand_processes bp
+  where bp.is_active
+    and (select count(*) from public.employee_assignments ea where ea.brand_process_id = bp.id) = 1
+    and not exists (select 1 from public.employee_assignments ea join public.employees e on e.id = ea.employee_id
+                    where ea.brand_process_id = bp.id and ea.assignment_role = 'BACKUP' and e.status = 'ACTIVE');
+  if n > 0 then failures := failures || format('%s single-person process(es) lack an active backup', n); end if;
+
   -- Leave data covers the full request lifecycle
   select count(distinct status) into n from public.leaves;
   if n < 4 then failures := failures || format('leaves use only %s of 4 statuses', n); end if;

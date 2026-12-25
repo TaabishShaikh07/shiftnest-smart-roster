@@ -158,6 +158,29 @@ class RosterService:
                                     new={"open_hard_conflicts": len(hard), "forced": bool(hard)})
             return self._detail(roster_id)
 
+    def set_issue_status(self, roster_id: int, issue_id: int, status: str, note: str | None,
+                         changed_by: str) -> dict[str, Any]:
+        """Acknowledge or resolve an issue (a note is required), or reopen it."""
+        note = (note or "").strip() or None
+        if status != "OPEN" and note is None:
+            raise InvalidInput("A resolution note is required to acknowledge or resolve an issue.",
+                               field="resolution_note")
+        with self.db.transaction():
+            roster = self.repo.lock(roster_id)
+            if roster is None:
+                raise NotFound("Roster", roster_id)
+            if roster["status"] == "ARCHIVED":
+                raise RosterConflict("Archived rosters cannot be changed.")
+            row = self.repo.set_issue_status(roster_id, issue_id, status, None if status == "OPEN" else note)
+            if row is None:
+                raise NotFound("Roster issue", issue_id)
+            self.repo.record_change(roster_id, "ISSUE_ACKNOWLEDGED", changed_by, employee_id=row["employee_id"],
+                                    work_date=row["issue_date"], new={"issue_id": issue_id,
+                                    "issue_code": row["issue_code"], "status": status}, reason=note)
+            if status == "OPEN":
+                self._revalidate(roster_id, roster["month"])  # drop it if it no longer applies
+            return self._detail(roster_id)
+
     def changes(self, roster_id: int) -> list[dict[str, Any]]:
         with self.db.transaction(readonly=True):
             if self.repo.get(roster_id) is None:

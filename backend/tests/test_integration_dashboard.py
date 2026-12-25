@@ -23,7 +23,7 @@ def test_summary_matches_seed_metrics(api):
     assert s["processes"]["brand_processes"] == 65
     assert s["processes"]["by_calendar"] == {"all_days": 18, "daily_except_holidays": 21,
                                              "mon_sat_except_holidays": 26}
-    assert s["assignments"] == {"primary": 68, "backup": 36, "multi_brand_employees": 5}
+    assert s["assignments"] == {"primary": 68, "backup": 85, "multi_brand_employees": 5}
     assert s["staffing_setup"]["brand_processes_without_primary"] == 0
     assert (s["leaves"]["pending"], s["leaves"]["approved"]) == (2, 8)
     assert s["leaves"]["rejected"] + s["leaves"]["cancelled"] == 2

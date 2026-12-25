@@ -259,6 +259,11 @@ export function createApiClient(options: ApiClientOptions = {}) {
         id: ApiId,
         body: { employee_id: ApiId; work_date: string; status: ApiShiftStatus; changed_by?: string; note?: string },
       ) => patch<ApiRoster>(`/rosters/${id}/entries`, body),
+      updateIssue: (
+        id: ApiId,
+        issueId: ApiId,
+        body: { status: 'OPEN' | 'ACKNOWLEDGED' | 'RESOLVED'; resolution_note?: string; changed_by?: string },
+      ) => patch<ApiRoster>(`/rosters/${id}/issues/${issueId}`, body),
       validate: (id: ApiId) => post<ApiRoster>(`/rosters/${id}/validate`, {}),
       publish: (id: ApiId, body: { published_by?: string; force?: boolean } = {}) =>
         post<ApiRoster>(`/rosters/${id}/publish`, body),

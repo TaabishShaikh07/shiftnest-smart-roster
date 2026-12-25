@@ -126,3 +126,42 @@ def test_change_impact_suggests_backups(api, ids):
     assert_error(api.get(f"/api/rosters/{roster['id']}/impact",
                          params={"employee_id": 1, "start_date": "2027-01-05", "end_date": "2027-01-04"}),
                  422, "invalid_input")
+
+
+def test_seed_roster_demonstrates_backup_cover(api, sql):
+    """Brand-level cross-training lets backups fill single owners' days off."""
+    assert sql("select count(*) as n from public.brand_processes bp where bp.is_active"
+               " and (select count(*) from public.employee_assignments ea where ea.brand_process_id = bp.id) = 1"
+               " and not exists (select 1 from public.employee_assignments ea join public.employees e"
+               " on e.id = ea.employee_id where ea.brand_process_id = bp.id and ea.assignment_role = 'BACKUP'"
+               " and e.status = 'ACTIVE')")[0]["n"] == 0
+    roster = _generate(api)
+    codes = [i["issue_code"] for i in roster["issues"]]
+    assert codes.count("BACKUP_COVER") > 50  # backups really are rostered
+    gaps = [i for i in roster["issues"] if i["issue_code"] in ("UNCOVERED_DAY", "UNDERSTAFFED")]
+    assert len(gaps) <= 3, [g["message"] for g in gaps]  # was 75 before cross-training
+    for gap in gaps:  # what remains is reported, never hidden
+        assert gap["severity"] == "HARD" and gap["details"]["staffed"] < gap["details"]["required"]
+
+
+def test_acknowledge_issue_persists_and_unblocks_publish(api, ids):
+    roster = _generate(api)
+    emp = ids("employees", "DS-1002")
+    body = api.patch(f"/api/rosters/{roster['id']}/entries",
+                     json={"employee_id": emp, "work_date": "2027-01-12", "status": "W"}).json()
+    hard = [i for i in body["issues"] if i["severity"] == "HARD" and i["status"] == "OPEN"]
+    assert hard
+    url = f"/api/rosters/{roster['id']}/issues"
+    assert_error(api.patch(f"{url}/{hard[0]['id']}", json={"status": "ACKNOWLEDGED"}), 422, "invalid_input")
+    assert_error(api.patch(f"{url}/999999", json={"status": "RESOLVED", "resolution_note": "x"}), 404, "not_found")
+    for issue in hard:
+        r = api.patch(f"{url}/{issue['id']}", json={"status": "ACKNOWLEDGED", "resolution_note": "Client approved"})
+        assert r.status_code == 200, r.text
+    # Re-validation keeps the decisions and does not raise the same issues again.
+    after = api.post(f"/api/rosters/{roster['id']}/validate").json()
+    assert after["summary"]["open_hard"] == 0
+    acked = [i for i in after["issues"] if i["status"] == "ACKNOWLEDGED"]
+    assert len(acked) == len(hard) and acked[0]["resolution_note"] == "Client approved"
+    assert api.post(f"/api/rosters/{roster['id']}/publish", json={}).status_code == 200
+    kinds = [c["change_type"] for c in api.get(f"/api/rosters/{roster['id']}/changes").json()]
+    assert kinds.count("ISSUE_ACKNOWLEDGED") == len(hard)

@@ -26,6 +26,12 @@ class RosterCellEdit(InputModel):
     note: Text | None = None
 
 
+class RosterIssueUpdate(InputModel):
+    status: Literal["OPEN", "ACKNOWLEDGED", "RESOLVED"]
+    resolution_note: Text | None = Field(None, description="Required unless status is OPEN.")
+    changed_by: Name = "Operations Manager"
+
+
 class RosterPublish(InputModel):
     published_by: Name = "Operations Manager"
     force: bool = Field(False, description="Publish even with open HARD conflicts (recorded in the audit log).")

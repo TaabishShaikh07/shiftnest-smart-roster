@@ -15,7 +15,7 @@ import { createApiClient } from '../api/client';
 import { buildFixture } from '../api/fixtures';
 import type { RawData } from '../api/mappers';
 import { loadDashboard, loadRawData } from '../api/operations';
-import type { ApiDashboardSummary } from '../api/types';
+import type { ApiDashboardSummary, ApiRoster } from '../api/types';
 import { OpsProvider } from '../context/OpsContext';
 import { DashboardView } from './DashboardView';
 import { DataGate } from './DataState';
@@ -49,9 +49,14 @@ const SCREENS: [string, React.FC][] = [
   ['settings', SettingsView],
 ];
 
-function render(Screen: React.FC, raw: RawData, dashboard: ApiDashboardSummary | null = null): string {
+function render(
+  Screen: React.FC,
+  raw: RawData,
+  dashboard: ApiDashboardSummary | null = null,
+  rosters: Record<string, ApiRoster | null> = {},
+): string {
   return renderToString(
-    <OpsProvider initialData={{ raw, dashboard }}>
+    <OpsProvider initialData={{ raw, dashboard, rosters }}>
       <Layout>
         <DataGate>
           <Screen />
@@ -180,5 +185,41 @@ describe.skipIf(!baseUrl)('screens with live backend data', () => {
     expect(people).toContain('Riya Sen');
     const holidays = text(render(HolidaysView, raw, dashboard));
     expect(holidays).toContain('15 August 2027');
+  });
+});
+
+describe('roster screens use only saved backend rosters', () => {
+  const raw = buildFixture();
+  const saved: ApiRoster = {
+    id: 7, month: '2026-12-01', version: 3, status: 'DRAFT', based_on_roster_id: 6, generated_by: 'Ops',
+    generated_at: '2026-12-01T09:00:00Z', published_at: null, days_in_month: 31,
+    rows: [{ employee_id: 1, employee_code: 'DS-1001', employee_name: 'Aarav Mehta',
+             statuses: Array.from({ length: 31 }, (_, i) => (i % 7 === 6 ? 'WO' : 'W')), manual_days: [] }],
+    issues: [{
+      id: 41, issue_date: '2026-12-14', severity: 'HARD', issue_code: 'UNCOVERED_DAY', brand_process_id: 100,
+      employee_id: null, employee_code: null, brand_name: 'GlowCraft D2C', process_code: 'ACC',
+      message: 'GlowCraft D2C / ACC has 0 of 1 required staff on 2026-12-14.',
+      details: { suggested_backups: ['DS-1002'] }, status: 'OPEN', resolution_note: null,
+    }],
+    summary: { open_hard: 1, open_soft: 0, manual_cells: 0, working_shifts: 27 },
+  };
+
+  it('shows no browser-made roster or conflicts for a month that was never generated', () => {
+    const page = text(render(MonthlyRosterView, raw));
+    expect(page).toContain('NOT GENERATED');
+    expect(page).toContain('No roster has been generated for');
+    expect(page).not.toContain('Aarav Mehta DS-1001');
+    expect(text(render(ConflictCenterView, raw))).not.toContain('required staff');
+  });
+
+  it('shows the saved roster and the backend validator conflicts', () => {
+    const rosters = { '2026-12': saved };
+    const page = text(render(MonthlyRosterView, raw, null, rosters));
+    expect(page).toContain('DRAFT v3');
+    expect(page).not.toContain('NOT GENERATED');
+    expect(page).toContain('Aarav Mehta DS-1001'); // same text the empty-month test asserts is absent
+    const conflicts = text(render(ConflictCenterView, raw, null, rosters));
+    expect(conflicts).toContain('GlowCraft D2C / ACC has 0 of 1 required staff on 2026-12-14.');
+    expect(conflicts).toContain('Diya Kapoor'); // suggested backup DS-1002
   });
 });
