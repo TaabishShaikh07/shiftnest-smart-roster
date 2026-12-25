@@ -3,7 +3,7 @@
 A smart roster management system that helps operations teams plan monthly employee schedules, manage brand and process assignments, and identify staffing conflicts before publishing a roster.
 
 **Live Application:** https://shiftnest-smart-roster.vercel.app/
-**Backend API:** https://shiftnest-api.onrender.com
+**Backend API:** https://shiftnest-api.onrender.com/api/health
 **GitHub Repository:** https://github.com/TaabishShaikh07/shiftnest-smart-roster
 **LinkedIn:** https://www.linkedin.com/in/taabish-s-71715a351/
 
