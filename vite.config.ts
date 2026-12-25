@@ -45,6 +45,11 @@ export default defineConfig(() => {
       hmr: process.env.DISABLE_HMR !== 'true',
       // Disable file watching when DISABLE_HMR is true to save CPU during agent edits.
       watch: process.env.DISABLE_HMR === 'true' ? null : {},
+      // Forward /api/* to the local FastAPI server (uvicorn on port 8000) so the
+      // browser sees a single origin, matching the Vercel rewrite in production.
+      proxy: {
+        '/api': 'http://127.0.0.1:8000',
+      },
     },
   };
 });
